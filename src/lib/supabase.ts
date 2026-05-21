@@ -32,7 +32,18 @@ export interface CompanySettings {
   updated_at: string;
 }
 
-export type Currency = 'USD' | 'EUR' | 'INR';
+export type Currency =  | 'USD'
+  | 'EUR'
+  | 'INR'
+  | 'GBP'
+  | 'AED'
+  | 'AUD'
+  | 'CAD'
+  | 'SGD'
+  | 'JPY'
+  | 'CNY'
+  | 'SAR'
+  | 'QAR';
 
 export interface Invoice {
   id: string;
