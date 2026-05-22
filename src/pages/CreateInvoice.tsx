@@ -29,7 +29,8 @@ export default function CreateInvoice({ onSuccess }: CreateInvoiceProps) {
   const [clients, setClients] = useState<Client[]>([]);
   const [selectedClientId, setSelectedClientId] = useState('');
   const [invoiceNumber, setInvoiceNumber] = useState('');
-  const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().split('T')[0]);
+  const [invoiceDate, setInvoiceDate] = useState(
+  new Date().toLocaleDateString('en-CA'));
   const [dueDate, setDueDate] = useState('');
   const [currency, setCurrency] = useState<Currency>('USD');
   const [lineItems, setLineItems] = useState<LineItem[]>([
@@ -52,7 +53,7 @@ export default function CreateInvoice({ onSuccess }: CreateInvoiceProps) {
     loadInvoiceNumber();
     const defaultDueDate = new Date();
     defaultDueDate.setDate(defaultDueDate.getDate() + 30);
-    setDueDate(defaultDueDate.toISOString().split('T')[0]);
+    setDueDate(defaultDueDate.toLocaleDateString('en-CA'));
   }, []);
 
   async function loadClients() {
@@ -124,8 +125,15 @@ export default function CreateInvoice({ onSuccess }: CreateInvoiceProps) {
       return;
     }
 
-    if (lineItems.some((item) => !item.description)) {
-      alert('Please fill in all line item descriptions');
+    if (
+  lineItems.some(
+    (item) =>
+      !item.description ||
+      item.quantity <= 0 ||
+      item.price <= 0
+  )
+) {
+      alert('Please complete all line items correctly');
       return;
     }
 
@@ -139,8 +147,8 @@ export default function CreateInvoice({ onSuccess }: CreateInvoiceProps) {
         return;
       }
 
-      let invoice;
-      let invoiceError;
+      let invoice: any = null;
+let invoiceError: any = null;
       const maxRetries = 3;
 
       for (let attempt = 0; attempt < maxRetries; attempt++) {
@@ -289,7 +297,10 @@ export default function CreateInvoice({ onSuccess }: CreateInvoiceProps) {
 
           <div className="space-y-4">
             {lineItems.map((item, index) => (
-              <div key={index} className="grid grid-cols-12 gap-4 items-start">
+              <div
+  key={index}
+  className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start"
+>
                 <div className="col-span-5">
                   <Input
                     placeholder="Description"
@@ -321,11 +332,10 @@ export default function CreateInvoice({ onSuccess }: CreateInvoiceProps) {
                   />
                 </div>
                 <div className="col-span-2">
-                  <Input  key={`${currency}-${index}`}
-  placeholder="Total"
-  value={formatCurrency(item.total, currency)}
-  disabled/>
-                </div>
+  <div className="h-[42px] px-3 flex items-center border border-gray-300 rounded-lg bg-gray-100 text-gray-700">
+    {formatCurrency(item.total, currency)}
+  </div>
+</div>
                 <div className="col-span-1 pt-2">
                   {lineItems.length > 1 && (
                     <button
