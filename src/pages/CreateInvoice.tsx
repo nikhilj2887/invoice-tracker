@@ -321,7 +321,10 @@ export default function CreateInvoice({ onSuccess }: CreateInvoiceProps) {
                   />
                 </div>
                 <div className="col-span-2">
-                  <Input placeholder="Total" value={formatCurrency(item.total, currency)} disabled />
+                  <Input  key={`${currency}-${index}`}
+  placeholder="Total"
+  value={formatCurrency(item.total, currency)}
+  disabled/>
                 </div>
                 <div className="col-span-1 pt-2">
                   {lineItems.length > 1 && (
