@@ -59,9 +59,18 @@ export function isOverdue(dueDate: string, status: string): boolean {
 
 export function formatCurrency(amount: number, currency: Currency = 'USD'): string {
   const currencyConfig: Record<Currency, { locale: string; currency: string }> = {
-    USD: { locale: 'en-US', currency: 'USD' },
+     USD: { locale: 'en-US', currency: 'USD' },
     EUR: { locale: 'de-DE', currency: 'EUR' },
     INR: { locale: 'en-IN', currency: 'INR' },
+    GBP: { locale: 'en-GB', currency: 'GBP' },
+    AED: { locale: 'ar-AE', currency: 'AED' },
+    AUD: { locale: 'en-AU', currency: 'AUD' },
+    CAD: { locale: 'en-CA', currency: 'CAD' },
+    SGD: { locale: 'en-SG', currency: 'SGD' },
+    JPY: { locale: 'ja-JP', currency: 'JPY' },
+    CNY: { locale: 'zh-CN', currency: 'CNY' },
+    SAR: { locale: 'ar-SA', currency: 'SAR' },
+    QAR: { locale: 'ar-QA', currency: 'QAR' },
   };
 
   const config = currencyConfig[currency];
@@ -74,9 +83,18 @@ export function formatCurrency(amount: number, currency: Currency = 'USD'): stri
 
 export function getCurrencySymbol(currency: Currency): string {
   const symbols: Record<Currency, string> = {
-    USD: '$',
+  USD: '$',
     EUR: '€',
     INR: '₹',
+    GBP: '£',
+    AED: 'د.إ',
+    AUD: 'A$',
+    CAD: 'C$',
+    SGD: 'S$',
+    JPY: '¥',
+    CNY: '¥',
+    SAR: '﷼',
+    QAR: '﷼',
   };
   return symbols[currency];
 }
