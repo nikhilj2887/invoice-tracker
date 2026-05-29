@@ -52,34 +52,50 @@ export default function CompanySettingsPage() {
     }
   }
 
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
-    setSaving(true);
+ async function handleSave(e: React.FormEvent) {
+  e.preventDefault();
+  setSaving(true);
 
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
 
-      const { error } = await supabase
+    const { data: existing } = await supabase
+      .from('company_settings')
+      .select('id')
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    let error;
+
+    if (existing) {
+      ({ error } = await supabase
         .from('company_settings')
         .update({
           ...formData,
           updated_at: new Date().toISOString(),
         })
-        .eq('user_id', user.id);
-
-      if (error) throw error;
-
-      alert('Company settings updated successfully!');
-      loadSettings();
-    } catch (error) {
-      console.error('Error saving settings:', error);
-      alert('Failed to save settings');
-    } finally {
-      setSaving(false);
+        .eq('user_id', user.id));
+    } else {
+      ({ error } = await supabase
+        .from('company_settings')
+        .insert({
+          user_id: user.id,
+          ...formData,
+        }));
     }
-  }
 
+    if (error) throw error;
+
+    alert('Company settings saved successfully!');
+    await loadSettings();
+  } catch (error) {
+    console.error('Error saving settings:', error);
+    alert('Failed to save settings');
+  } finally {
+    setSaving(false);
+  }
+}
   async function handleLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
