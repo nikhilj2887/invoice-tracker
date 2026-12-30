@@ -1,4 +1,4 @@
-import { supabase, Invoice, InvoiceWithClient } from './supabase';
+import { supabase, Currency, InvoiceWithClient } from './supabase';
 import { isOverdue } from './invoiceUtils';
 
 export interface DashboardStats {
@@ -27,7 +27,7 @@ export interface TopClient {
   revenue: number;
 }
 
-export async function getDashboardStats(): Promise<DashboardStats> {
+export async function getDashboardStats(currency: Currency = 'USD'): Promise<DashboardStats> {
   const { data: invoices, error } = await supabase
     .from('invoices')
     .select('*');
@@ -53,7 +53,9 @@ export async function getDashboardStats(): Promise<DashboardStats> {
 
       if (invoice.status === 'Paid') {
         acc.paidInvoices++;
-        acc.totalRevenue += Number(invoice.total);
+        if (invoice.currency === currency) {
+          acc.totalRevenue += Number(invoice.total);
+        }
       } else if (isOverdue(invoice.due_date, invoice.status)) {
         acc.overdueInvoices++;
       } else {
@@ -63,6 +65,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
       const invoiceDate = new Date(invoice.invoice_date);
       if (
         invoice.status === 'Paid' &&
+        invoice.currency === currency &&
         invoiceDate.getMonth() === currentMonth &&
         invoiceDate.getFullYear() === currentYear
       ) {
@@ -82,17 +85,18 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     }
   );
 
-  stats.averageInvoiceValue =
-    stats.paidInvoices > 0 ? stats.totalRevenue / stats.paidInvoices : 0;
+  const paidInCurrency = invoices.filter(invoice => invoice.status === 'Paid' && invoice.currency === currency).length;
+  stats.averageInvoiceValue = paidInCurrency > 0 ? stats.totalRevenue / paidInCurrency : 0;
 
   return stats;
 }
 
-export async function getMonthlyRevenue(): Promise<MonthlyRevenue[]> {
+export async function getMonthlyRevenue(currency: Currency = 'USD'): Promise<MonthlyRevenue[]> {
   const { data: invoices, error } = await supabase
     .from('invoices')
     .select('*')
     .eq('status', 'Paid')
+    .eq('currency', currency)
     .order('invoice_date', { ascending: true });
 
   if (error || !invoices) {
@@ -150,11 +154,12 @@ export async function getStatusDistribution(): Promise<StatusDistribution[]> {
   ];
 }
 
-export async function getTopClients(limit: number = 5): Promise<TopClient[]> {
+export async function getTopClients(limit: number = 5, currency: Currency = 'USD'): Promise<TopClient[]> {
   const { data: invoices, error } = await supabase
     .from('invoices')
     .select('*, client:clients(*)')
-    .eq('status', 'Paid');
+    .eq('status', 'Paid')
+    .eq('currency', currency);
 
   if (error || !invoices) {
     return [];

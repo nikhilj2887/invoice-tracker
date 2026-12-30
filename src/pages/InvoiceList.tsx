@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Search, Eye } from 'lucide-react';
 import { supabase, InvoiceWithClient } from '../lib/supabase';
 import { formatCurrency, formatDateShort, isOverdue } from '../lib/invoiceUtils';
