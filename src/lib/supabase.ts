@@ -1,4 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
+import type { Currency } from './currencies';
+export type { Currency } from './currencies';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -31,19 +33,6 @@ export interface CompanySettings {
   created_at: string;
   updated_at: string;
 }
-
-export type Currency =  | 'USD'
-  | 'EUR'
-  | 'INR'
-  | 'GBP'
-  | 'AED'
-  | 'AUD'
-  | 'CAD'
-  | 'SGD'
-  | 'JPY'
-  | 'CNY'
-  | 'SAR'
-  | 'QAR';
 
 export interface Invoice {
   id: string;

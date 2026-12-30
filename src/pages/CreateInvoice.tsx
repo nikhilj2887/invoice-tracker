@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Plus, Trash2, Save } from 'lucide-react';
 import { supabase, Client, Currency } from '../lib/supabase';
+import { currencyOptions } from '../lib/currencies';
 import {
   generateInvoiceNumber,
   calculateLineTotal,
@@ -406,20 +407,7 @@ export default function CreateInvoice({ onSuccess, onCancel, invoiceId }: Create
             label="Currency"
             value={currency}
             onChange={(e) => setCurrency(e.target.value as Currency)}
-            options={[
-             { value: 'USD', label: 'USD - US Dollar ($)' },
-  { value: 'EUR', label: 'EUR - Euro (€)' },
-  { value: 'INR', label: 'INR - Indian Rupee (₹)' },
-  { value: 'GBP', label: 'GBP - British Pound (£)' },
-  { value: 'AED', label: 'AED - UAE Dirham (د.إ)' },
-  { value: 'AUD', label: 'AUD - Australian Dollar (A$)' },
-  { value: 'CAD', label: 'CAD - Canadian Dollar (C$)' },
-  { value: 'SGD', label: 'SGD - Singapore Dollar (S$)' },
-  { value: 'JPY', label: 'JPY - Japanese Yen (¥)' },
-  { value: 'CNY', label: 'CNY - Chinese Yuan (¥)' },
-  { value: 'SAR', label: 'SAR - Saudi Riyal (﷼)' },
-  { value: 'QAR', label: 'QAR - Qatari Riyal (﷼)' },
-            ]}
+            options={currencyOptions}
             required
           />
         </div>

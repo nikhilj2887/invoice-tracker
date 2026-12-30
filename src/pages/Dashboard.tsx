@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FileText, DollarSign, Clock, AlertCircle, TrendingUp } from 'lucide-react';
 import StatsCard from '../components/StatsCard';
 import { formatCurrency, formatDateShort } from '../lib/invoiceUtils';
-import { supabase, InvoiceWithClient } from '../lib/supabase';
+import { supabase, Currency, InvoiceWithClient } from '../lib/supabase';
+import { currencyOptions } from '../lib/currencies';
+import Select from '../components/Select';
 import {
   getDashboardStats,
   getMonthlyRevenue,
@@ -15,6 +17,7 @@ import {
 } from '../lib/analytics';
 
 export default function Dashboard() {
+  const [revenueCurrency, setRevenueCurrency] = useState<Currency>('USD');
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [monthlyRevenue, setMonthlyRevenue] = useState<MonthlyRevenue[]>([]);
   const [statusDistribution, setStatusDistribution] = useState<StatusDistribution[]>([]);
@@ -23,17 +26,17 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    loadDashboardData();
-  }, []);
+    loadDashboardData(revenueCurrency);
+  }, [revenueCurrency]);
 
-  async function loadDashboardData() {
+  async function loadDashboardData(currency: Currency) {
     setLoading(true);
     try {
       const [statsData, monthlyData, distributionData, clientsData, invoicesData] = await Promise.all([
-        getDashboardStats(),
-        getMonthlyRevenue(),
+        getDashboardStats(currency),
+        getMonthlyRevenue(currency),
         getStatusDistribution(),
-        getTopClients(),
+        getTopClients(5, currency),
         supabase
           .from('invoices')
           .select('*, client:clients(*)')
@@ -67,9 +70,18 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
-        <p className="text-gray-600 mt-1">Overview of your invoice activity</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
+          <p className="text-gray-600 mt-1">Overview of your invoice activity</p>
+        </div>
+        <Select
+          label="Revenue currency"
+          aria-label="Revenue currency"
+          value={revenueCurrency}
+          onChange={event => setRevenueCurrency(event.target.value as Currency)}
+          options={currencyOptions}
+        />
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
@@ -102,8 +114,8 @@ export default function Dashboard() {
           iconBgColor="bg-red-100"
         />
         <StatsCard
-          title="Total Revenue"
-          value={formatCurrency(Math.round(stats.totalRevenue), 'USD', 0)}
+          title={`Total Revenue (${revenueCurrency})`}
+          value={formatCurrency(stats.totalRevenue, revenueCurrency)}
           icon={TrendingUp}
           iconColor="text-emerald-600"
           iconBgColor="bg-emerald-100"
@@ -112,13 +124,13 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-lg shadow p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Monthly Revenue (Last 6 Months)</h2>
+          <h2 className="text-lg font-semibold text-gray-900 mb-4">Monthly Revenue ({revenueCurrency}, Last 6 Months)</h2>
           <div className="space-y-3">
             {monthlyRevenue.length > 0 ? (
               monthlyRevenue.map((item) => (
                 <div key={item.month} className="flex items-center justify-between">
                   <span className="text-sm text-gray-600">{item.month}</span>
-                  <span className="text-sm font-medium text-gray-900">{formatCurrency(item.revenue, 'USD', 0)}</span>
+                  <span className="text-sm font-medium text-gray-900">{formatCurrency(item.revenue, revenueCurrency)}</span>
                 </div>
               ))
             ) : (
@@ -144,7 +156,7 @@ export default function Dashboard() {
       </div>
 
       <div className="bg-white rounded-lg shadow p-6">
-        <h2 className="text-lg font-semibold text-gray-900 mb-4">Top Clients by Revenue</h2>
+        <h2 className="text-lg font-semibold text-gray-900 mb-4">Top Clients by Revenue ({revenueCurrency})</h2>
         <div className="space-y-3">
           {topClients.length > 0 ? (
             topClients.map((client, index) => (
@@ -155,7 +167,7 @@ export default function Dashboard() {
                   </div>
                   <span className="text-sm text-gray-900">{client.name}</span>
                 </div>
-                <span className="text-sm font-medium text-gray-900">{formatCurrency(client.revenue, 'USD', 0)}</span>
+                <span className="text-sm font-medium text-gray-900">{formatCurrency(client.revenue, revenueCurrency)}</span>
               </div>
             ))
           ) : (

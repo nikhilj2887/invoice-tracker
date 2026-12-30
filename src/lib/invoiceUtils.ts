@@ -1,4 +1,5 @@
-import { supabase, Currency } from './supabase';
+import { supabase } from './supabase';
+export { formatCurrency, getCurrencySymbol } from './currencies';
 
 export async function generateInvoiceNumber(): Promise<string> {
   const year = new Date().getFullYear();
@@ -78,70 +79,6 @@ export function isOverdue(
   today.setHours(0, 0, 0, 0);
 
   return due < today;
-}
-
-export function formatCurrency(
-  amount: number,
-  currency: Currency = 'USD',
-  decimals: number = 2
-): string {
-  const currencyConfig: Record<
-    Currency,
-    {
-      locale: string;
-      currency: string;
-    }
-  > = {
-    USD: { locale: 'en-US', currency: 'USD' },
-    EUR: { locale: 'en-DE', currency: 'EUR' },
-    INR: { locale: 'en-IN', currency: 'INR' },
-    GBP: { locale: 'en-GB', currency: 'GBP' },
-    AED: { locale: 'en-US', currency: 'AED' },
-    AUD: { locale: 'en-AU', currency: 'AUD' },
-    CAD: { locale: 'en-CA', currency: 'CAD' },
-    SGD: { locale: 'en-SG', currency: 'SGD' },
-    JPY: { locale: 'ja-JP', currency: 'JPY' },
-    CNY: { locale: 'zh-CN', currency: 'CNY' },
-    SAR: { locale: 'en-US', currency: 'SAR' },
-    QAR: { locale: 'en-US', currency: 'QAR' },
-  };
-
-  const config =
-    currencyConfig[currency] || currencyConfig.USD;
-
-  try {
-    return new Intl.NumberFormat(config.locale, {
-      style: 'currency',
-      currency: config.currency,
-      minimumFractionDigits: decimals,
-      maximumFractionDigits: decimals,
-    }).format(amount);
-  } catch (error) {
-    console.error('Currency formatting error:', error);
-
-    return `${getCurrencySymbol(currency)}${amount.toFixed(decimals)}`;
-  }
-}
-
-export function getCurrencySymbol(
-  currency: Currency
-): string {
-  const symbols: Record<Currency, string> = {
-    USD: '$',
-    EUR: '€',
-    INR: '₹',
-    GBP: '£',
-    AED: 'د.إ ',
-    AUD: 'A$',
-    CAD: 'C$',
-    SGD: 'S$',
-    JPY: '¥',
-    CNY: '¥',
-    SAR: '﷼ ',
-    QAR: '﷼ ',
-  };
-
-  return symbols[currency] || '$';
 }
 
 export function formatDate(date: string): string {
