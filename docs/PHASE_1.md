@@ -34,8 +34,16 @@ production deployment. No production database or hosting writes were performed.
   restrictive CSP, and detaches the popup opener. Browser printing remains the
   existing PDF workflow; direct PDF file generation is a later phase.
 - Vite updated from the prior 5.x line to 8.4.6, React Vite plugin to 5.2.0, ESLint and TypeScript ESLint updated, and transitive WebSocket dependency patched. React, TypeScript, Tailwind and Supabase application architecture retained. Node 22.12+ (or 20.19+) is now required by the build toolchain; tested on Node 24.
-- Existing RLS and ownership rules retained. No dedicated audit log, multi-role
-  system, paid currency API, bank access or production secrets added.
+- Release preflight on a restored production snapshot found a permissive client
+  SELECT policy and missing unique invoice number/currency constraints. The
+  pending Phase 1 migration now replaces client policies with authenticated
+  owner-only SELECT/INSERT/UPDATE, removes anonymous/public grants and browser
+  DELETE, ensures RLS on the four original tables, enforces global unique invoice
+  numbers and supported non-null currency without modifying historical records.
+  The observed drift is covered by a synthetic regression fixture. The actual
+  hosted database and its other policies must still be validated before release.
+  No dedicated audit log, multi-role system, paid currency API, bank access or
+  production secrets added.
 
 ## Test commands
 
