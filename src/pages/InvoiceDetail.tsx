@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Download, CheckCircle, Edit3 } from 'lucide-react';
 import { supabase, InvoiceWithDetails, CompanySettings } from '../lib/supabase';
-import { formatCurrency, formatDate } from '../lib/invoiceUtils';
+import { formatCurrency, formatDate, effectiveStatus } from '../lib/invoiceUtils';
 import { generateInvoicePDF } from '../lib/pdfGenerator';
 import Button from '../components/Button';
 import StatusBadge from '../components/StatusBadge';
@@ -16,43 +16,38 @@ export default function InvoiceDetail({ invoiceId, onBack, onEdit }: InvoiceDeta
   const [invoice, setInvoice] = useState<InvoiceWithDetails | null>(null);
   const [companySettings, setCompanySettings] = useState<CompanySettings | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
   useEffect(() => {
-    loadInvoice();
-  }, [invoiceId]);
-
-  async function loadInvoice() {
+    let alive = true;
     setLoading(true);
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const [invoiceResult, settingsResult] = await Promise.all([
-        supabase
-          .from('invoices')
-          .select('*, client:clients(*), invoice_items(*)')
-          .eq('id', invoiceId)
-          .single(),
-        supabase
-          .from('company_settings')
-          .select('*')
-          .eq('user_id', user.id)
-          .maybeSingle(),
-      ]);
-
-      if (invoiceResult.error) throw invoiceResult.error;
-      setInvoice(invoiceResult.data as InvoiceWithDetails);
-
-      if (settingsResult.data) {
-        setCompanySettings(settingsResult.data);
+    setLoadError('');
+    setInvoice(null);
+    setCompanySettings(null);
+    async function loadInvoice() {
+      try {
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        if (authError || !user) throw new Error('Sign in to view invoices.');
+        const [invoiceResult, settingsResult] = await Promise.all([
+          supabase.from('invoices').select('*, client:clients(*), invoice_items(*)').eq('id', invoiceId).single(),
+          supabase.from('company_settings').select('*').eq('user_id', user.id).maybeSingle(),
+        ]);
+        if (invoiceResult.error || settingsResult.error) throw invoiceResult.error ?? settingsResult.error;
+        if (!alive) return;
+        const value = invoiceResult.data as InvoiceWithDetails;
+        value.invoice_items = [...value.invoice_items].sort((a,b) => (a.line_position ?? 0) - (b.line_position ?? 0));
+        setInvoice({ ...value, status: effectiveStatus(value.due_date, value.status) });
+        setCompanySettings(settingsResult.data as CompanySettings | null);
+      } catch {
+        if (alive) setLoadError('Unable to load invoice. Please return to the list and retry.');
+      } finally {
+        if (alive) setLoading(false);
       }
-    } catch (error) {
-      console.error('Error loading invoice:', error);
-    } finally {
-      setLoading(false);
     }
-  }
+    void loadInvoice();
+    return () => { alive = false; };
+  }, [invoiceId]);
 
   async function handleMarkAsPaid() {
     if (!invoice) return;
@@ -62,7 +57,7 @@ export default function InvoiceDetail({ invoiceId, onBack, onEdit }: InvoiceDeta
       const { error } = await supabase
         .from('invoices')
         .update({ status: 'Paid' })
-        .eq('id', invoiceId);
+        .eq('id', invoiceId).select('id').single();
 
       if (error) throw error;
 
@@ -93,7 +88,7 @@ export default function InvoiceDetail({ invoiceId, onBack, onEdit }: InvoiceDeta
   if (!invoice) {
     return (
       <div className="text-center py-12">
-        <p className="text-gray-500">Invoice not found</p>
+        <p className="text-gray-500">{loadError || "Invoice not found"}</p>
         <Button onClick={onBack} className="mt-4">
           Go Back
         </Button>
@@ -122,7 +117,7 @@ export default function InvoiceDetail({ invoiceId, onBack, onEdit }: InvoiceDeta
               Mark as Paid
             </Button>
           )}
-          <Button onClick={handleDownloadPDF}>
+          <Button onClick={handleDownloadPDF} disabled={!companySettings}>
             <Download className="h-4 w-4 mr-2" />
             Download PDF
           </Button>
@@ -161,15 +156,15 @@ export default function InvoiceDetail({ invoiceId, onBack, onEdit }: InvoiceDeta
                 <span className="w-2 h-2 bg-slate-600 rounded-full mr-2"></span>
                 Bill To
               </h3>
-              <p className="font-bold text-gray-900 text-lg">{invoice.client.name}</p>
-              {invoice.client.address && (
-                <p className="text-gray-600 text-sm mt-2">{invoice.client.address}</p>
+              <p className="font-bold text-gray-900 text-lg">{invoice.client?.name || "Client unavailable"}</p>
+              {invoice.client?.address && (
+                <p className="text-gray-600 text-sm mt-2">{invoice.client?.address}</p>
               )}
-              {invoice.client.email && (
-                <p className="text-gray-600 text-sm mt-1">{invoice.client.email}</p>
+              {invoice.client?.email && (
+                <p className="text-gray-600 text-sm mt-1">{invoice.client?.email}</p>
               )}
-              {invoice.client.phone && (
-                <p className="text-gray-600 text-sm">{invoice.client.phone}</p>
+              {invoice.client?.phone && (
+                <p className="text-gray-600 text-sm">{invoice.client?.phone}</p>
               )}
             </div>
 

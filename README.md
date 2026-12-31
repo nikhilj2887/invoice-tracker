@@ -56,7 +56,7 @@ A complete, production-ready invoice tracking web application for solo business 
 
 ### Prerequisites
 
-- Node.js 18+ and npm
+- Node.js 22.12+ (or Node.js 20.19+) and npm; Node 24 was used for Phase 1 validation
 - A Supabase account and project
 
 ### Installation
@@ -74,9 +74,9 @@ A complete, production-ready invoice tracking web application for solo business 
      VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
      ```
 
-4. The database schema is already created via Supabase migrations
+4. Apply repository migrations only to an isolated development/test project. See [Phase 1 release notes](docs/PHASE_1.md) for the required production preflight and backup/rollback process.
 
-5. (Optional) Load sample data:
+5. (Optional, isolated test project only) Load sample data:
    - Open your Supabase project dashboard
    - Go to SQL Editor
    - Copy and paste the contents of `sample-data.sql`
@@ -112,7 +112,7 @@ The default tax rate is 0%. To set a different default:
 
 To change the invoice number format:
 - Edit `src/lib/invoiceUtils.ts`
-- Modify the `generateInvoiceNumber()` function
+- Invoice numbering is allocated transactionally by the database INSERT trigger in the Phase 1 migration. Do not change historical numbers.
 - Current format: `INV-YYYY-001`
 
 ## Usage Guide
@@ -132,7 +132,7 @@ To change the invoice number format:
 1. Navigate to "Clients"
 2. Click "Add Client" to create a new client
 3. Click the edit icon to update client information
-4. Click the trash icon to delete a client (this will also delete their invoices)
+4. Archive a client to hide it from future billing without deleting any historical invoices. Archived clients can be restored.
 
 ### Viewing Invoice Details
 
@@ -188,12 +188,7 @@ Your application will be available at a Vercel URL (e.g., `your-app.vercel.app`)
 
 ## Security Notes
 
-This application is designed for **single-user use**. The database policies allow public access since there's only one user.
-
-For production use with multiple users, you should:
-1. Implement Supabase authentication
-2. Update Row Level Security policies to restrict access by user
-3. Add user ownership to all tables
+This is a single-user finance application with Supabase authentication and ownership-scoped Row Level Security. The initial historical migration allowed public access, but the subsequent authentication migration replaces those policies. Verify deployed policies before release. Do not expose service-role keys in the frontend. See [Phase 1 release notes](docs/PHASE_1.md) for migration and deployment gates.
 
 ## Project Structure
 
@@ -247,3 +242,7 @@ Built with modern web technologies:
 - TailwindCSS for beautiful, responsive design
 - Supabase for instant backend and database
 - Vite for lightning-fast development
+
+## Phase 1 validation
+
+Run `npm ci`, `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. The database tests use an embedded, seeded PostgreSQL engine (PGlite), never a live Supabase project. For the optional mock browser smoke test, install Chromium using `npx playwright install chromium` and run `npm run test:browser`. See [Phase 1 notes](docs/PHASE_1.md).

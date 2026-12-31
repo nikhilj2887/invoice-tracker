@@ -1,25 +1,30 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   error?: string;
 }
 
-export default function Input({ label, error, className = '', ...props }: InputProps) {
+export default function Input({ label, error, className = '', id, ...props }: InputProps) {
+  const generatedId = useId();
+  const controlId = id ?? generatedId;
   return (
     <div className="flex flex-col">
       {label && (
-        <label className="block text-sm font-medium text-gray-700 mb-1">
+        <label htmlFor={controlId} className="block text-sm font-medium text-gray-700 mb-1">
           {label}
         </label>
       )}
       <input
+        id={controlId}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? controlId + "-error" : undefined}
         className={`px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none ${
           error ? 'border-red-500' : ''
         } ${className}`}
         {...props}
       />
-      {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+      {error && <p id={controlId + "-error"} className="mt-1 text-sm text-red-600">{error}</p>}
     </div>
   );
 }

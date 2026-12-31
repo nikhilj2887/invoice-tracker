@@ -2,78 +2,41 @@ import { useEffect, useState } from 'react';
 import { FileText, DollarSign, Clock, AlertCircle, TrendingUp } from 'lucide-react';
 import StatsCard from '../components/StatsCard';
 import { formatCurrency, formatDateShort } from '../lib/invoiceUtils';
-import { supabase, Currency, InvoiceWithClient } from '../lib/supabase';
+import { type Currency } from '../lib/supabase';
 import { currencyOptions } from '../lib/currencies';
 import Select from '../components/Select';
-import {
-  getDashboardStats,
-  getMonthlyRevenue,
-  getStatusDistribution,
-  getTopClients,
-  DashboardStats,
-  MonthlyRevenue,
-  StatusDistribution,
-  TopClient,
-} from '../lib/analytics';
+import { loadDashboardInvoices, summarizeDashboard, type InvoiceSummary } from '../lib/analytics';
 
 export default function Dashboard() {
   const [revenueCurrency, setRevenueCurrency] = useState<Currency>('USD');
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [monthlyRevenue, setMonthlyRevenue] = useState<MonthlyRevenue[]>([]);
-  const [statusDistribution, setStatusDistribution] = useState<StatusDistribution[]>([]);
-  const [topClients, setTopClients] = useState<TopClient[]>([]);
-  const [recentInvoices, setRecentInvoices] = useState<InvoiceWithClient[]>([]);
+  const [invoices, setInvoices] = useState<InvoiceSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    loadDashboardData(revenueCurrency);
-  }, [revenueCurrency]);
-
-  async function loadDashboardData(currency: Currency) {
+    let alive = true;
     setLoading(true);
-    try {
-      const [statsData, monthlyData, distributionData, clientsData, invoicesData] = await Promise.all([
-        getDashboardStats(currency),
-        getMonthlyRevenue(currency),
-        getStatusDistribution(),
-        getTopClients(5, currency),
-        supabase
-          .from('invoices')
-          .select('*, client:clients(*)')
-          .order('created_at', { ascending: false })
-          .limit(5),
-      ]);
+    setError('');
+    loadDashboardInvoices().then(rows => {
+      if (alive) setInvoices(rows);
+    }).catch(() => {
+      if (alive) setError('Unable to load dashboard data. No totals are displayed.');
+    }).finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [retry]);
 
-      setStats(statsData);
-      setMonthlyRevenue(monthlyData);
-      setStatusDistribution(distributionData);
-      setTopClients(clientsData);
-      if (invoicesData.data) {
-        setRecentInvoices(invoicesData.data as InvoiceWithClient[]);
-      }
-    } catch (error) {
-      console.error('Error loading dashboard:', error);
-    } finally {
-      setLoading(false);
-    }
-  }
+  if (loading) return <div role="status" className="p-8 text-center text-gray-600">Loading dashboard…</div>;
+  if (error) return <div role="alert" className="p-8 text-red-700">{error} <button className="underline" onClick={() => setRetry(n => n + 1)}>Retry</button></div>;
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-gray-500">Loading dashboard...</div>
-      </div>
-    );
-  }
-
-  if (!stats) return null;
+  const { stats, monthlyRevenue, statusDistribution, topClients, recentInvoices } = summarizeDashboard(invoices, revenueCurrency);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
-          <p className="text-gray-600 mt-1">Overview of your invoice activity</p>
+          <p className="text-gray-600 mt-1">Overview of invoice activity. Paid invoice totals use invoice dates, not actual bank receipts.</p>
         </div>
         <Select
           label="Revenue currency"
@@ -114,7 +77,7 @@ export default function Dashboard() {
           iconBgColor="bg-red-100"
         />
         <StatsCard
-          title={`Total Revenue (${revenueCurrency})`}
+          title={`Paid invoice value (${revenueCurrency})`}
           value={formatCurrency(stats.totalRevenue, revenueCurrency)}
           icon={TrendingUp}
           iconColor="text-emerald-600"
@@ -124,7 +87,7 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-lg shadow p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Monthly Revenue ({revenueCurrency}, Last 6 Months)</h2>
+          <h2 className="text-lg font-semibold text-gray-900 mb-4">Paid invoice value ({revenueCurrency}, Last 6 Months)</h2>
           <div className="space-y-3">
             {monthlyRevenue.length > 0 ? (
               monthlyRevenue.map((item) => (
@@ -156,7 +119,7 @@ export default function Dashboard() {
       </div>
 
       <div className="bg-white rounded-lg shadow p-6">
-        <h2 className="text-lg font-semibold text-gray-900 mb-4">Top Clients by Revenue ({revenueCurrency})</h2>
+        <h2 className="text-lg font-semibold text-gray-900 mb-4">Top Clients by Paid Invoice Value ({revenueCurrency})</h2>
         <div className="space-y-3">
           {topClients.length > 0 ? (
             topClients.map((client, index) => (
@@ -198,7 +161,7 @@ export default function Dashboard() {
                     <td className="px-6 py-4 text-sm font-medium text-gray-900">{invoice.invoice_number}</td>
                     <td className="px-6 py-4 text-sm text-gray-900">{invoice.client?.name || 'N/A'}</td>
                     <td className="px-6 py-4 text-sm text-gray-600">{formatDateShort(invoice.invoice_date)}</td>
-                    <td className="px-6 py-4 text-sm text-gray-900">{formatCurrency(invoice.total, invoice.currency, 0)}</td>
+                    <td className="px-6 py-4 text-sm text-gray-900">{formatCurrency(invoice.total, invoice.currency)}</td>
                     <td className="px-6 py-4 text-sm">
                       <span
                         className={`px-2 py-1 rounded-full text-xs font-medium ${

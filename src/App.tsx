@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { AuthProvider, useAuth } from './lib/AuthContext';
+import { AuthProvider } from './lib/AuthContext';
+import { useAuth } from './lib/authState';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
 import InvoiceList from './pages/InvoiceList';

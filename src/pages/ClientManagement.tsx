@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, CreditCard as Edit, Trash2 } from 'lucide-react';
+import { Plus, CreditCard as Edit, Archive, RotateCcw } from 'lucide-react';
 import { supabase, Client } from '../lib/supabase';
 import Button from '../components/Button';
 import Input from '../components/Input';
@@ -8,6 +8,9 @@ import Modal from '../components/Modal';
 export default function ClientManagement() {
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
 
@@ -25,15 +28,18 @@ export default function ClientManagement() {
   async function loadClients() {
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('clients')
-        .select('*')
-        .order('name');
-
-      if (error) throw error;
-      setClients(data || []);
-    } catch (error) {
-      console.error('Error loading clients:', error);
+      setError('');
+      const records: Client[] = [];
+      for (let offset = 0; ; offset += 200) {
+        const { data, error } = await supabase.from('clients').select('*')
+          .order('name').order('id').range(offset, offset + 199);
+        if (error) throw error;
+        records.push(...(data as Client[]));
+        if (data.length < 200) break;
+      }
+      setClients(records);
+    } catch {
+      setError('Unable to load clients. Please retry.');
     } finally {
       setLoading(false);
     }
@@ -58,13 +64,15 @@ export default function ClientManagement() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-
+    if (saving || !formData.name.trim()) return;
+    setSaving(true);
+    setError('');
     try {
       if (editingClient) {
         const { error } = await supabase
           .from('clients')
-          .update(formData)
-          .eq('id', editingClient.id);
+          .update({ ...formData, name: formData.name.trim() })
+          .eq('id', editingClient.id).select('id').single();
 
         if (error) throw error;
         alert('Client updated successfully!');
@@ -74,7 +82,7 @@ export default function ClientManagement() {
 
         const { error } = await supabase
           .from('clients')
-          .insert([{ ...formData, user_id: user.id }]);
+          .insert([{ ...formData, name: formData.name.trim(), user_id: user.id }]).select('id').single();
 
         if (error) throw error;
         alert('Client created successfully!');
@@ -85,25 +93,28 @@ export default function ClientManagement() {
     } catch (error) {
       console.error('Error saving client:', error);
       alert('Failed to save client');
-    }
+    } finally { setSaving(false); }
   }
 
-  async function handleDelete(clientId: string) {
-    if (!confirm('Are you sure you want to delete this client? This will also delete all associated invoices.')) {
-      return;
-    }
-
+  async function handleArchive(client: Client) {
+    if (saving) return;
+    const restore = Boolean(client.archived_at);
+    if (!confirm(restore ? 'Restore this client for future invoices?' :
+      'Archive this client? Existing invoices will remain available.')) return;
+    setSaving(true);
+    setError('');
     try {
-      const { error } = await supabase.from('clients').delete().eq('id', clientId);
-
+      const { error } = await supabase.from('clients')
+        .update({ archived_at: restore ? null : new Date().toISOString() })
+        .eq('id', client.id).select('id').single();
       if (error) throw error;
-      alert('Client deleted successfully!');
-      loadClients();
-    } catch (error) {
-      console.error('Error deleting client:', error);
-      alert('Failed to delete client');
-    }
+      await loadClients();
+    } catch {
+      setError('Unable to update client. No invoices were deleted.');
+    } finally { setSaving(false); }
   }
+
+  const visibleClients = clients.filter(client => showArchived ? Boolean(client.archived_at) : !client.archived_at);
 
   if (loading) {
     return (
@@ -126,6 +137,11 @@ export default function ClientManagement() {
         </Button>
       </div>
 
+      {error && <div role="alert" className="rounded bg-red-50 p-3 text-red-700">{error} <button className="underline" onClick={loadClients}>Retry</button></div>}
+      <div className="flex gap-2">
+        <Button variant={showArchived ? 'secondary' : 'primary'} onClick={() => setShowArchived(false)}>Active clients</Button>
+        <Button variant={showArchived ? 'primary' : 'secondary'} onClick={() => setShowArchived(true)}>Archived clients</Button>
+      </div>
       <div className="bg-white rounded-lg shadow overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full">
@@ -139,8 +155,8 @@ export default function ClientManagement() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
-              {clients.length > 0 ? (
-                clients.map((client) => (
+              {visibleClients.length > 0 ? (
+                visibleClients.map((client) => (
                   <tr key={client.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 text-sm font-medium text-gray-900">{client.name}</td>
                     <td className="px-6 py-4 text-sm text-gray-600">{client.email || '-'}</td>
@@ -155,10 +171,11 @@ export default function ClientManagement() {
                           <Edit className="h-4 w-4" />
                         </button>
                         <button
-                          onClick={() => handleDelete(client.id)}
-                          className="text-red-600 hover:text-red-800"
+                          onClick={() => handleArchive(client)} disabled={saving}
+                          aria-label={client.archived_at ? "Restore client" : "Archive client"}
+                          className="text-gray-600 hover:text-gray-900"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          {client.archived_at ? <RotateCcw className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
                         </button>
                       </div>
                     </td>
@@ -167,7 +184,7 @@ export default function ClientManagement() {
               ) : (
                 <tr>
                   <td colSpan={5} className="px-6 py-8 text-center text-gray-500">
-                    No clients found. Add your first client to get started!
+                    {showArchived ? "No archived clients." : "No active clients found."}
                   </td>
                 </tr>
               )}
@@ -208,7 +225,7 @@ export default function ClientManagement() {
             <Button type="button" variant="secondary" onClick={() => setShowModal(false)}>
               Cancel
             </Button>
-            <Button type="submit">
+            <Button type="submit" disabled={saving}>
               {editingClient ? 'Update Client' : 'Add Client'}
             </Button>
           </div>

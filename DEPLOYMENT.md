@@ -1,3 +1,5 @@
+> Phase 1 release gate: Do not deploy this feature branch before approval and Supabase migration verification. See [Phase 1 release notes](docs/PHASE_1.md). The upgraded Vite toolchain requires a compatible Node.js build runtime.
+
 # Deployment Guide
 
 This guide will walk you through deploying your Invoice Tracker application to production.
@@ -100,7 +102,7 @@ Netlify should auto-detect these, but verify:
 
 ### Prerequisites
 
-- A server with Node.js 18+ installed
+- A server with Node.js 22.12+ (or Node.js 20.19+) installed
 - Nginx or Apache for serving the application
 - SSL certificate (use Let's Encrypt)
 

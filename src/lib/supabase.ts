@@ -18,6 +18,8 @@ export interface Client {
   email: string | null;
   address: string | null;
   phone: string | null;
+  archived_at: string | null;
+  updated_at: string | null;
   created_at: string;
 }
 
@@ -38,7 +40,7 @@ export interface Invoice {
   id: string;
   user_id: string;
   invoice_number: string;
-  client_id: string;
+  client_id: string | null;
   invoice_date: string;
   due_date: string;
   subtotal: number;
@@ -48,12 +50,14 @@ export interface Invoice {
   currency: Currency;
   payment_method: string | null;
   notes: string | null;
+  updated_at: string | null;
   created_at: string;
 }
 
 export interface InvoiceItem {
   id: string;
   invoice_id: string;
+  line_position: number | null;
   description: string;
   quantity: number;
   price: number;
@@ -61,10 +65,10 @@ export interface InvoiceItem {
 }
 
 export interface InvoiceWithClient extends Invoice {
-  client: Client;
+  client: Client | null;
 }
 
 export interface InvoiceWithDetails extends Invoice {
-  client: Client;
+  client: Client | null;
   invoice_items: InvoiceItem[];
 }

@@ -1,21 +1,44 @@
-import { InvoiceWithDetails, CompanySettings } from './supabase';
+import type { InvoiceWithDetails, CompanySettings } from './supabase';
 import { formatCurrency, formatDate } from './invoiceUtils';
 
-export function generateInvoicePDF(invoice: InvoiceWithDetails, companySettings: CompanySettings) {
+export function escapeHtml(value: unknown): string {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[c]!);
+}
+
+export function safeImageUrl(value: string | null | undefined): string {
+  if (!value) return '';
+  try {
+    const url = new URL(value);
+    if (url.username || url.password) return '';
+    if (url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname))) return url.href;
+  } catch { /* Invalid URL. */ }
+  return '';
+}
+
+export function buildInvoiceHtml(invoice: InvoiceWithDetails, companySettings: CompanySettings): string {
   const statusColors = {
     'Paid': { bg: '#dcfce7', text: '#166534', border: '#22c55e' },
     'Pending': { bg: '#fef3c7', text: '#854d0e', border: '#f59e0b' },
     'Overdue': { bg: '#fee2e2', text: '#991b1b', border: '#ef4444' }
   };
 
-  const statusColor = statusColors[invoice.status];
+  const statusColor = statusColors[invoice.status] ?? statusColors.Pending;
+  const logoUrl = safeImageUrl(companySettings.logo_url);
+  const signatureUrl = safeImageUrl(companySettings.signature_url);
+  const client = invoice.client;
+  const lines = (value: unknown) => escapeHtml(value).replace(/\r?\n/g, '<br>');
+  const formatted = (value: number) => escapeHtml(formatCurrency(value, invoice.currency));
 
-  const html = `
+  return `
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Invoice-${invoice.invoice_number}</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http://localhost:* http://127.0.0.1:*; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Invoice-${escapeHtml(invoice.invoice_number)}</title>
   <style>
     @page {
       size: A4;
@@ -393,15 +416,15 @@ export function generateInvoicePDF(invoice: InvoiceWithDetails, companySettings:
         <div class="header-content">
           <div class="invoice-info">
             <h1>INVOICE</h1>
-            <div class="invoice-number">#${invoice.invoice_number}</div>
+            <div class="invoice-number">#${escapeHtml(invoice.invoice_number)}</div>
           </div>
           <div class="company-info">
-            ${companySettings.logo_url ? `<img src="${companySettings.logo_url}" alt="Company Logo" class="company-logo">` : ''}
-            <div class="company-name">${companySettings.company_name}</div>
+            ${logoUrl ? `<img src="${escapeHtml(logoUrl)}" alt="Company Logo" class="company-logo">` : ''}
+            <div class="company-name">${escapeHtml(companySettings.company_name)}</div>
             <div class="company-details">
-              ${companySettings.company_address.split('\n').join('<br>')}<br>
-              ${companySettings.company_email}<br>
-              ${companySettings.company_phone}
+              ${lines(companySettings.company_address)}<br>
+              ${escapeHtml(companySettings.company_email)}<br>
+              ${escapeHtml(companySettings.company_phone)}
             </div>
           </div>
         </div>
@@ -411,27 +434,27 @@ export function generateInvoicePDF(invoice: InvoiceWithDetails, companySettings:
         <div class="info-row">
           <div class="info-box bill">
             <div class="info-label">Bill To</div>
-            <div class="info-value">${invoice.client.name}</div>
-            ${invoice.client.address || invoice.client.email || invoice.client.phone ? `
+            <div class="info-value">${escapeHtml(client?.name || 'Client unavailable')}</div>
+            ${client?.address || client?.email || client?.phone ? `
             <div class="client-details">
-              ${invoice.client.address ? invoice.client.address + '<br>' : ''}
-              ${invoice.client.email ? invoice.client.email + '<br>' : ''}
-              ${invoice.client.phone || ''}
+              ${client?.address ? lines(client.address) + '<br>' : ''}
+              ${client?.email ? escapeHtml(client.email) + '<br>' : ''}
+              ${escapeHtml(client?.phone)}
             </div>
             ` : ''}
           </div>
           <div class="info-box date">
             <div class="info-label">Invoice Date</div>
-            <div class="info-value">${formatDate(invoice.invoice_date)}</div>
+            <div class="info-value">${escapeHtml(formatDate(invoice.invoice_date))}</div>
           </div>
           <div class="info-box due">
             <div class="info-label">Due Date</div>
-            <div class="info-value">${formatDate(invoice.due_date)}</div>
+            <div class="info-value">${escapeHtml(formatDate(invoice.due_date))}</div>
           </div>
         </div>
 
         <div>
-          <span class="status-badge">${invoice.status}</span>
+          <span class="status-badge">${escapeHtml(invoice.status)}</span>
         </div>
 
         <table class="items-table">
@@ -448,10 +471,10 @@ export function generateInvoicePDF(invoice: InvoiceWithDetails, companySettings:
               .map(
                 (item) => `
             <tr>
-              <td class="desc">${item.description}</td>
-              <td class="right">${item.quantity}</td>
-              <td class="right">${formatCurrency(item.price, invoice.currency)}</td>
-              <td class="right total">${formatCurrency(item.total, invoice.currency)}</td>
+              <td class="desc">${lines(item.description)}</td>
+              <td class="right">${escapeHtml(item.quantity)}</td>
+              <td class="right">${formatted(item.price)}</td>
+              <td class="right total">${formatted(item.total)}</td>
             </tr>
           `
               )
@@ -463,15 +486,15 @@ export function generateInvoicePDF(invoice: InvoiceWithDetails, companySettings:
           <div class="totals">
             <div class="total-row subtotal">
               <span class="label">Subtotal:</span>
-              <span class="amount">${formatCurrency(invoice.subtotal, invoice.currency)}</span>
+              <span class="amount">${formatted(invoice.subtotal)}</span>
             </div>
             <div class="total-row tax">
               <span class="label">Tax:</span>
-              <span class="amount">${formatCurrency(invoice.tax, invoice.currency)}</span>
+              <span class="amount">${formatted(invoice.tax)}</span>
             </div>
             <div class="grand-total">
               <span>Total:</span>
-              <span class="amount">${formatCurrency(invoice.total, invoice.currency)}</span>
+              <span class="amount">${formatted(invoice.total)}</span>
             </div>
           </div>
         </div>
@@ -482,7 +505,7 @@ export function generateInvoicePDF(invoice: InvoiceWithDetails, companySettings:
         <div class="notes-section">
           <div class="notes-box">
             <div class="notes-title">Notes</div>
-            <div class="notes-content">${invoice.notes}</div>
+            <div class="notes-content">${lines(invoice.notes)}</div>
           </div>
         </div>
         `
@@ -490,11 +513,11 @@ export function generateInvoicePDF(invoice: InvoiceWithDetails, companySettings:
         }
 
         ${
-          companySettings.signature_url
+          signatureUrl
             ? `
         <div class="signature-section">
           <div class="signature-box">
-            <img src="${companySettings.signature_url}" alt="Signature" class="signature-image">
+            <img src="${escapeHtml(signatureUrl)}" alt="Signature" class="signature-image">
             <div class="signature-line">
               <div class="signature-label">Authorized Signature</div>
             </div>
@@ -519,24 +542,25 @@ export function generateInvoicePDF(invoice: InvoiceWithDetails, companySettings:
     </div>
   </div>
 
-  <script>
-    window.onload = function() {
-      setTimeout(function() {
-        window.print();
-      }, 500);
-    };
-  </script>
 </body>
 </html>
   `;
-
-const printWindow = window.open('', '_blank');
-
-if (printWindow) {
-  printWindow.document.open();
-  printWindow.document.write(html);
-  printWindow.document.close();
-} else {
-  alert('Popup blocked. Please allow popups for this site.');
 }
+
+export function generateInvoicePDF(invoice: InvoiceWithDetails, companySettings: CompanySettings) {
+  const printWindow = window.open('', '_blank');
+  if (!printWindow) {
+    alert('Popup blocked. Please allow popups for this site.');
+    return;
+  }
+  // Do not give the new document a reference back to the billing application.
+  printWindow.opener = null;
+  printWindow.document.open();
+  printWindow.document.write(buildInvoiceHtml(invoice, companySettings));
+  printWindow.document.close();
+  const images = Array.from(printWindow.document.images);
+  const ready = Promise.all(images.map(img => img.decode().catch(() => undefined)));
+  void Promise.race([ready, new Promise(resolve => setTimeout(resolve, 2500))]).then(() => {
+    if (!printWindow.closed) { printWindow.focus(); printWindow.print(); }
+  });
 }
