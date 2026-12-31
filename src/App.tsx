@@ -9,8 +9,9 @@ import InvoiceDetail from './pages/InvoiceDetail';
 import ClientManagement from './pages/ClientManagement';
 import CompanySettings from './pages/CompanySettings';
 import Auth from './pages/Auth';
+import FinanceWorkspace from './pages/FinanceWorkspace';
 
-type Page = 'dashboard' | 'invoices' | 'clients' | 'create' | 'invoice-detail' | 'settings';
+type Page = 'dashboard' | 'invoices' | 'clients' | 'create' | 'invoice-detail' | 'settings' | 'expenses' | 'bank';
 
 function AppContent() {
   const { user, loading } = useAuth();
@@ -19,7 +20,7 @@ function AppContent() {
   const [editingInvoiceId, setEditingInvoiceId] = useState<string | null>(null);
   const [duplicateInvoiceId, setDuplicateInvoiceId] = useState<string | null>(null);
 
-  function handleNavigate(page: 'dashboard' | 'invoices' | 'clients' | 'create' | 'settings') {
+  function handleNavigate(page: 'dashboard' | 'invoices' | 'clients' | 'create' | 'settings' | 'expenses' | 'bank') {
     setCurrentPage(page);
     setSelectedInvoiceId(null);
     setEditingInvoiceId(null);
@@ -85,7 +86,7 @@ function AppContent() {
 
   return (
     <Layout currentPage={currentPage === 'invoice-detail' ? 'invoices' : currentPage} onNavigate={handleNavigate}>
-      {currentPage === 'dashboard' && <Dashboard onViewInvoice={handleViewInvoice} onViewAll={() => handleNavigate("invoices")} onCreateInvoice={() => handleNavigate("create")} />}
+      {currentPage === 'dashboard' && <Dashboard onViewInvoice={handleViewInvoice} onViewAll={() => handleNavigate("invoices")} onCreateInvoice={() => handleNavigate("create")} onExpenses={()=>handleNavigate("expenses")} onBank={()=>handleNavigate("bank")} />}
       {currentPage === 'invoices' && <InvoiceList onViewInvoice={handleViewInvoice} />}
       {currentPage === 'create' && (
         <CreateInvoice
@@ -103,6 +104,7 @@ function AppContent() {
           onDuplicate={handleDuplicateInvoice}
         />
       )}
+      {(currentPage === 'expenses' || currentPage === 'bank') && <FinanceWorkspace key={currentPage} mode={currentPage} onBank={()=>handleNavigate('bank')} onViewInvoice={handleViewInvoice}/>}
       {currentPage === 'clients' && <ClientManagement />}
       {currentPage === 'settings' && <CompanySettings />}
     </Layout>

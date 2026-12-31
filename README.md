@@ -254,4 +254,8 @@ See [Phase 2 notes](docs/PHASE_2.md) for financial definitions, responsive navig
 
 ## Combined original Phases 3 & 4 — Smart invoicing and payment realization
 
-See [implementation and release notes](docs/PHASE_34.md) for receipt semantics, backward-compatible migration, safeguards, known limitations and UAT requirements. Run all three browser smoke suites, including `npm run test:browser:phase34`; first install Chromium. Apply migrations only to isolated environments until explicit release approval. The new frontend requires the Phase 1 and Phase 3/4 migrations; no estimated FX or cash backfill. Expense and bank account tracking are deferred.
+See [implementation and release notes](docs/PHASE_34.md) for receipt semantics, backward-compatible migration, safeguards, known limitations and UAT requirements. Run all three browser smoke suites, including `npm run test:browser:phase34`; first install Chromium. Apply migrations only to isolated environments until explicit release approval. The new frontend requires the Phase 1 and Phase 3/4 migrations; no estimated FX or cash backfill. Expense and bank account tracking are implemented in the combined original Phases 5 & 6 below.
+
+## Combined original Phases 5 & 6 — Expenses and company cashbook
+
+See [implementation and release notes](docs/PHASE_56.md). Record actual INR expense payments, private supporting receipts, bank/cash opening balances, manual non-invoice flows, transfers, invoice receipt allocations and statement balance checkpoints. Company-wide cash flow is actual receipts plus other business income less expenses (not accounting profit). No live bank connection or automated import. Run all four smoke suites including `npm run test:browser:phase56`. Apply the additive schema only to an isolated test environment until approved.

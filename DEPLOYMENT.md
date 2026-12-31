@@ -1,4 +1,4 @@
-> **V2 release gate:** This feature branch and draft PR are not approved for production. Review [Phase 1](docs/PHASE_1.md) and [combined Phases 3 & 4](docs/PHASE_34.md) before any merge, migration or deployment. Validate both migrations and actual Supabase behavior in an isolated test project first.
+> **V2 release gate:** This feature branch and draft PR are not approved for production. Review [Phase 1](docs/PHASE_1.md) and [combined Phases 3 & 4](docs/PHASE_34.md) before any merge, migration or deployment. Review [combined Phases 5 & 6](docs/PHASE_56.md), including private Storage access and bank-cashbook validation. Validate all new migrations and actual Supabase behavior in an isolated test project first.
 
 > Phase 1 release gate: Do not deploy this feature branch before approval and Supabase migration verification. See [Phase 1 release notes](docs/PHASE_1.md). The upgraded Vite toolchain requires a compatible Node.js build runtime.
 

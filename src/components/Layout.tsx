@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { LayoutDashboard, FileText, Users, Receipt, Settings, LogOut, Plus, Menu, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { LayoutDashboard, FileText, Users, Receipt, Settings, LogOut, Plus, Menu, X, PanelLeftClose, PanelLeftOpen, Landmark, Wallet } from 'lucide-react';
 import { signOut } from '../lib/auth';
 
-type Page = 'dashboard' | 'invoices' | 'clients' | 'create' | 'settings';
+type Page = 'dashboard' | 'invoices' | 'clients' | 'create' | 'settings' | 'expenses' | 'bank';
 interface LayoutProps {
   children: ReactNode;
   currentPage: Page;
@@ -13,6 +13,8 @@ const navItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'invoices', label: 'Invoices', icon: FileText },
   { id: 'create', label: 'Create Invoice', icon: Plus },
+  { id: 'expenses', label: 'Expenses', icon: Wallet },
+  { id: 'bank', label: 'Bank Accounts', icon: Landmark },
   { id: 'clients', label: 'Clients', icon: Users },
   { id: 'settings', label: 'Settings', icon: Settings },
 ] as const;

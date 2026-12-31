@@ -61,6 +61,7 @@ try {
       invoice.total=invoice.subtotal;
       invoices=[invoice];return fulfill({id:invoice.id,invoice_number:invoice.invoice_number,reused:false});
     }
+    if(['/rest/v1/finance_accounts','/rest/v1/finance_entries','/rest/v1/finance_statements'].includes(path)) return fulfill([]);
     if(path==='/rest/v1/invoice_payments') return fulfill([]);
     if(path==='/rest/v1/invoices' && method==='GET') return fulfill(route.request().headers().accept?.includes('object')?invoices[0]:invoices);
     return fulfill({message:'Unexpected mock endpoint '+method+' '+path},404);

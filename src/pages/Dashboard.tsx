@@ -10,6 +10,8 @@ import Select from '../components/Select';
 import Input from '../components/Input';
 import StatusBadge from '../components/StatusBadge';
 import CollectionsPanel from '../components/CollectionsPanel';
+import CompanyCashPanel from '../components/CompanyCashPanel';
+import { useCashbook } from '../lib/cashbook';
 import { loadReceiptSummaries, type ReceiptSummary } from '../lib/payments';
 import { fromMinorUnits, toMinorUnits } from '../lib/money';
 
@@ -17,6 +19,8 @@ interface DashboardProps {
   onViewInvoice: (id: string) => void;
   onViewAll: () => void;
   onCreateInvoice: () => void;
+  onExpenses: () => void;
+  onBank: () => void;
 }
 const periods = [
   { value: 'month', label: 'This month' }, { value: 'quarter', label: 'This quarter' },
@@ -30,7 +34,7 @@ function Panel({ title, description, children, action }: { title: string; descri
 }
 function Empty({ children }: { children: ReactNode }) { return <p className="empty-state">{children}</p>; }
 
-export default function Dashboard({ onViewInvoice, onViewAll, onCreateInvoice }: DashboardProps) {
+export default function Dashboard({ onViewInvoice, onViewAll, onCreateInvoice, onExpenses, onBank }: DashboardProps) {
   const [invoices, setInvoices] = useState<InvoiceSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -39,6 +43,7 @@ export default function Dashboard({ onViewInvoice, onViewAll, onCreateInvoice }:
   const [receiptLoading,setReceiptLoading] = useState(true);
   const [receiptError,setReceiptError] = useState('');
   const [receiptRevision,setReceiptRevision] = useState(0);
+  const cashbook=useCashbook(revision);
   const [currencyChoice, setCurrencyChoice] = useState<Currency | null>(null);
   const [period, setPeriod] = useState<Period>('month');
   const [client, setClient] = useState(ALL_CLIENTS);
@@ -98,6 +103,7 @@ export default function Dashboard({ onViewInvoice, onViewAll, onCreateInvoice }:
     </div>
     {loading ? <div className="dashboard-panel loading-message" role="status">Loading dashboard…</div> : error ? <div className="dashboard-panel" role="alert"><p className="text-red-700 mb-4">{error}</p><Button onClick={refresh}>Retry</Button></div> : !range || !metrics ? <div className="dashboard-panel text-red-700" role="alert">Enter a valid date range. The end date must be on or after the start date.</div> : <>
       <CollectionsPanel receipts={receipts} invoices={invoices} range={range} client={activeClient} loading={receiptLoading} error={receiptError} onRetry={()=>setReceiptRevision(r=>r+1)} onViewInvoice={onViewInvoice}/>
+      <CompanyCashPanel data={cashbook.data} receipts={receipts} range={range} loading={cashbook.loading||receiptLoading} error={cashbook.error||receiptError} onRetry={()=>{cashbook.refresh();setReceiptRevision(r=>r+1);}} onExpenses={onExpenses} onBank={onBank}/>
       <div className="dashboard-scope"><span><CalendarClock size={17} aria-hidden="true" /> {range.start ? `${dateLabel(range.start)} – ${dateLabel(range.end)}` : 'All invoice dates'} · {currency}</span><span>{plural(metrics.count)} · {activeClient === ALL_CLIENTS ? 'All clients' : clientOptions.find(c => c.value === activeClient)?.label}</span></div>
       <div className="kpi-grid">
         {[

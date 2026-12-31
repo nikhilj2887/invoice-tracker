@@ -39,7 +39,8 @@ try{
   if(url.pathname==='/rest/v1/company_settings')return fulfill(req.headers().accept?.includes('object')?settings:[settings]);
   if(url.pathname==='/rest/v1/clients')return fulfill(clients);
   if(url.pathname==='/rest/v1/rpc/list_invoice_page')return fulfill({rows,total:rows.length});
-  if(url.pathname==='/rest/v1/invoice_payments'){
+  if(['/rest/v1/finance_accounts','/rest/v1/finance_entries','/rest/v1/finance_statements'].includes(url.pathname))return fulfill([]);
+    if(url.pathname==='/rest/v1/invoice_payments'){
     const i=url.searchParams.get('invoice_id');
     return fulfill(i?receipts.filter(p=>'eq.'+p.invoice_id===i):receipts.filter(p=>!p.voided_at));
   }

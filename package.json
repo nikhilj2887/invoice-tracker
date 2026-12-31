@@ -12,7 +12,8 @@
     "test": "node --test tests/*.test.mjs",
     "test:browser": "node tests/phase1-browser-smoke.mjs",
     "test:browser:phase2": "node tests/phase2-browser-smoke.mjs",
-    "test:browser:phase34": "node tests/phase34-browser-smoke.mjs"
+    "test:browser:phase34": "node tests/phase34-browser-smoke.mjs",
+    "test:browser:phase56": "node tests/phase56-browser-smoke.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",
