@@ -4,11 +4,12 @@ A single-owner invoice and finance tracking web application. The V2 feature bran
 
 ## Features
 
-- **Dashboard Analytics** - View currency-specific billed, marked-paid, outstanding and overdue totals; filter by period and client.
-- **Invoice Management** - Create, view, and manage professional invoices with automatic numbering
+- **Dashboard Analytics** - View currency-specific billed, marked-paid, outstanding and overdue totals; track actual INR bank credits by receipt date, and filter by period and client.
+- **Invoice Management** - Create, edit, duplicate and manage professional invoices with automatic numbering
 - **Client Management** - Store and manage client information
-- **PDF Generation** - Download beautifully designed, branded invoice PDFs
-- **Status Tracking** - Automatic detection of overdue invoices
+- **PDF Generation** - Directly download branded Modern or Classic invoice PDFs, or use browser printing
+- **Payment Realization** - Record full or partial receipts with exact manually entered INR credit, bank charges, deductions and effective net realization rate.
+- **Status Tracking** - Automatic detection of overdue invoices and remaining balances
 - **Search & Filter** - Easily find invoices by client name, invoice number, or status
 - **Billing Analytics** - View original-currency billing trends, aging, upcoming due invoices and top clients. Paid invoice values are not actual bank receipts.
 
@@ -18,7 +19,7 @@ A single-owner invoice and finance tracking web application. The V2 feature bran
 - **Styling**: TailwindCSS
 - **Database**: Supabase (PostgreSQL)
 - **Icons**: Lucide React
-- **PDF Generation**: Browser-based print functionality
+- **PDF Generation**: jsPDF / AutoTable plus browser-based print functionality
 
 ## Database Schema
 
@@ -140,15 +141,15 @@ To change the invoice number format:
 2. Click "View" on any invoice
 3. From the detail page you can:
    - Download the invoice as a PDF
-   - Mark the invoice as paid
+   - Record full or partial payments and exact bank credits, or mark an untracked invoice as paid (without recording cash)
+   - Duplicate the invoice into a new draft
    - View all line items and calculations
 
 ### Downloading PDFs
 
 1. Open any invoice detail page
-2. Click "Download PDF"
-3. A new window will open with the formatted invoice
-4. Use your browser's print dialog to save as PDF or print
+2. Choose Modern or Classic and click "Download PDF" for a direct PDF file
+3. Alternatively use "Print / Save PDF" to open the browser print view
 
 ## Deployment
 
@@ -250,3 +251,7 @@ Run `npm ci`, `npm run typecheck`, `npm run lint`, `npm test` and `npm run build
 ## Phase 2 — Responsive workspace and dashboard
 
 See [Phase 2 notes](docs/PHASE_2.md) for financial definitions, responsive navigation, test results and deferred payment/expense functionality. Run both `npm run test:browser` and `npm run test:browser:phase2` after installing Chromium. No database migration was added in Phase 2; the Phase 1 release gate still applies.
+
+## Combined original Phases 3 & 4 — Smart invoicing and payment realization
+
+See [implementation and release notes](docs/PHASE_34.md) for receipt semantics, backward-compatible migration, safeguards, known limitations and UAT requirements. Run all three browser smoke suites, including `npm run test:browser:phase34`; first install Chromium. Apply migrations only to isolated environments until explicit release approval. The new frontend requires the Phase 1 and Phase 3/4 migrations; no estimated FX or cash backfill. Expense and bank account tracking are deferred.

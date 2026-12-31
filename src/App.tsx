@@ -17,22 +17,33 @@ function AppContent() {
   const [currentPage, setCurrentPage] = useState<Page>('dashboard');
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
   const [editingInvoiceId, setEditingInvoiceId] = useState<string | null>(null);
+  const [duplicateInvoiceId, setDuplicateInvoiceId] = useState<string | null>(null);
 
   function handleNavigate(page: 'dashboard' | 'invoices' | 'clients' | 'create' | 'settings') {
     setCurrentPage(page);
     setSelectedInvoiceId(null);
     setEditingInvoiceId(null);
+    setDuplicateInvoiceId(null);
   }
 
   function handleViewInvoice(invoiceId: string) {
     setSelectedInvoiceId(invoiceId);
     setEditingInvoiceId(null);
+    setDuplicateInvoiceId(null);
     setCurrentPage('invoice-detail');
   }
 
   function handleEditInvoice(invoiceId: string) {
     setSelectedInvoiceId(invoiceId);
     setEditingInvoiceId(invoiceId);
+    setDuplicateInvoiceId(null);
+    setCurrentPage('create');
+  }
+
+  function handleDuplicateInvoice(invoiceId: string) {
+    setSelectedInvoiceId(invoiceId);
+    setEditingInvoiceId(null);
+    setDuplicateInvoiceId(invoiceId);
     setCurrentPage('create');
   }
 
@@ -40,12 +51,14 @@ function AppContent() {
     setCurrentPage('invoices');
     setSelectedInvoiceId(null);
     setEditingInvoiceId(null);
+    setDuplicateInvoiceId(null);
   }
 
   function handleBackToInvoices() {
     setCurrentPage('invoices');
     setSelectedInvoiceId(null);
     setEditingInvoiceId(null);
+    setDuplicateInvoiceId(null);
   }
 
   function handleBackToInvoiceDetail() {
@@ -55,6 +68,7 @@ function AppContent() {
       setCurrentPage('invoices');
     }
     setEditingInvoiceId(null);
+    setDuplicateInvoiceId(null);
   }
 
   if (loading) {
@@ -76,6 +90,7 @@ function AppContent() {
       {currentPage === 'create' && (
         <CreateInvoice
           invoiceId={editingInvoiceId ?? undefined}
+          duplicateFromId={duplicateInvoiceId ?? undefined}
           onSuccess={handleInvoiceCreated}
           onCancel={handleBackToInvoiceDetail}
         />
@@ -85,6 +100,7 @@ function AppContent() {
           invoiceId={selectedInvoiceId}
           onBack={handleBackToInvoices}
           onEdit={handleEditInvoice}
+          onDuplicate={handleDuplicateInvoice}
         />
       )}
       {currentPage === 'clients' && <ClientManagement />}

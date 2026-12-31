@@ -38,25 +38,26 @@ export function filterDashboard(invoices: InvoiceSummary[], range: DateRange, cl
 }
 
 const amount = (minor: bigint) => fromMinorUnits(minor);
-const emptyTotals = () => ({ billed: 0n, paid: 0n, outstanding: 0n, overdue: 0n, count: 0, paidCount: 0, pendingCount: 0, overdueCount: 0 });
+const emptyTotals = () => ({ billed: 0n, paid: 0n, applied: 0n, outstanding: 0n, overdue: 0n, count: 0, paidCount: 0, pendingCount: 0, overdueCount: 0 });
 type MinorTotals = ReturnType<typeof emptyTotals>;
-function addInvoice(t: MinorTotals, value: bigint, status: InvoiceSummary['status']) {
-  t.count++; t.billed += value;
+function addInvoice(t: MinorTotals, value: bigint, status: InvoiceSummary['status'], applied = 0n) {
+  t.count++; t.billed += value; t.applied += applied;
+  const remaining = value - applied;
   if (status === 'Paid') { t.paid += value; t.paidCount++; }
   else {
-    t.outstanding += value;
-    if (status === 'Overdue') { t.overdue += value; t.overdueCount++; }
+    t.outstanding += remaining;
+    if (status === 'Overdue') { t.overdue += remaining; t.overdueCount++; }
     else t.pendingCount++;
   }
 }
 function displayTotals(t: MinorTotals) {
-  return { ...t, billed: amount(t.billed), paid: amount(t.paid), outstanding: amount(t.outstanding), pending: amount(t.outstanding - t.overdue), overdue: amount(t.overdue) };
+  return { ...t, billed: amount(t.billed), paid: amount(t.paid), applied: amount(t.applied), outstanding: amount(t.outstanding), pending: amount(t.outstanding - t.overdue), overdue: amount(t.overdue) };
 }
 export function currencyBreakdown(invoices: InvoiceSummary[], today: string) {
   const rows = new Map<Currency, MinorTotals>();
   for (const i of invoices) {
     const t = rows.get(i.currency) ?? emptyTotals();
-    addInvoice(t, toMinorUnits(i.total), effectiveStatus(i.due_date, i.status, today));
+    addInvoice(t, toMinorUnits(i.total), effectiveStatus(i.due_date, i.status, today), toMinorUnits(i.recorded_payment_total ?? 0));
     rows.set(i.currency, t);
   }
   return [...rows].sort(([a], [b]) => a.localeCompare(b)).map(([currency, t]) => ({ currency, ...displayTotals(t) }));
@@ -103,9 +104,14 @@ export function dashboardMetrics(invoices: InvoiceSummary[], currency: Currency,
   const totals = emptyTotals();
   const aging = ['Not overdue', '1–30 days', '31–60 days', '61–90 days', '91+ days'].map(label => ({ label, amount: 0n, count: 0 }));
   const clients = new Map<string, { name: string; paid: bigint }>();
+  const clientSummary = new Map<string, { name: string; totals: MinorTotals }>();
   for (const i of selected) {
     const value = toMinorUnits(i.total);
-    addInvoice(totals, value, i.status);
+    const applied = toMinorUnits(i.recorded_payment_total ?? 0);
+    addInvoice(totals, value, i.status, applied);
+    const clientKey = i.client_id ?? UNKNOWN_CLIENT;
+    const entry = clientSummary.get(clientKey) ?? { name: i.client?.name ?? 'Unknown client', totals: emptyTotals() };
+    addInvoice(entry.totals, value, i.status, applied); clientSummary.set(clientKey, entry);
     if (i.status === 'Paid') {
       const key = i.client_id ?? UNKNOWN_CLIENT;
       const entry = clients.get(key) ?? { name: i.client?.name ?? 'Unknown client', paid: 0n };
@@ -113,14 +119,14 @@ export function dashboardMetrics(invoices: InvoiceSummary[], currency: Currency,
     } else {
       const days = dayDifference(today, i.due_date);
       const bucket = aging[days <= 0 ? 0 : days <= 30 ? 1 : days <= 60 ? 2 : days <= 90 ? 3 : 4];
-      bucket.amount += value; bucket.count++;
+      bucket.amount += value - applied; bucket.count++;
     }
   }
   const upcoming = selected.filter(i => i.status === 'Pending' && dayDifference(i.due_date, today) >= 0 && dayDifference(i.due_date, today) <= 30)
     .sort((a, b) => a.due_date.localeCompare(b.due_date) || a.id.localeCompare(b.id));
   const recent = [...selected].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '') || b.invoice_date.localeCompare(a.invoice_date) || b.id.localeCompare(a.id)).slice(0, 5);
   return {
-    ...displayTotals(totals), trend: invoiceTrend(selected, range),
+    ...displayTotals(totals), clientSummary: [...clientSummary].sort((a,b)=>a[1].name.localeCompare(b[1].name)).map(([id,c])=>({id,name:c.name,...displayTotals(c.totals)})), trend: invoiceTrend(selected, range),
     aging: aging.map(b => ({ ...b, amount: amount(b.amount) })),
     topClients: [...clients].sort((a, b) => b[1].paid > a[1].paid ? 1 : b[1].paid < a[1].paid ? -1 : a[0].localeCompare(b[0]))
       .slice(0, 5).map(([id, c]) => ({ id, name: c.name, paid: amount(c.paid) })),

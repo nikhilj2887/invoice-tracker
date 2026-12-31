@@ -30,7 +30,7 @@ test('phase 1 migration and RPCs in an isolated, seeded PostgreSQL engine', asyn
       CREATE SCHEMA storage;
       CREATE TABLE storage.buckets(id text PRIMARY KEY, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
     `);
-    for (const file of files.filter(n=>!n.includes('phase1_integrity'))) {
+    for (const file of files.filter(n=>n < files.find(f=>f.includes('phase1_integrity')))) {
       await db.exec(readFileSync(new URL(file,migrationDir),'utf8'));
     }
     await db.exec(`

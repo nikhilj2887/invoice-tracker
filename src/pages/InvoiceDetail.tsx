@@ -1,23 +1,32 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Download, CheckCircle, Edit3 } from 'lucide-react';
+import { ArrowLeft, Download, CheckCircle, Edit3, Copy, Printer } from 'lucide-react';
 import { supabase, InvoiceWithDetails, CompanySettings } from '../lib/supabase';
 import { formatCurrency, formatDate, effectiveStatus } from '../lib/invoiceUtils';
 import { generateInvoicePDF } from '../lib/pdfGenerator';
 import Button from '../components/Button';
 import StatusBadge from '../components/StatusBadge';
+import InvoicePayments from '../components/InvoicePayments';
+import Select from '../components/Select';
+import type { PdfTemplate } from '../lib/directPdf';
+import { errorMessage } from '../lib/errors';
 
 interface InvoiceDetailProps {
   invoiceId: string;
   onBack: () => void;
   onEdit: (invoiceId: string) => void;
+  onDuplicate: (invoiceId: string) => void;
 }
 
-export default function InvoiceDetail({ invoiceId, onBack, onEdit }: InvoiceDetailProps) {
+export default function InvoiceDetail({ invoiceId, onBack, onEdit, onDuplicate }: InvoiceDetailProps) {
   const [invoice, setInvoice] = useState<InvoiceWithDetails | null>(null);
   const [companySettings, setCompanySettings] = useState<CompanySettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [revision,setRevision] = useState(0);
+  const [template,setTemplate] = useState<PdfTemplate>('modern');
+  const [downloading,setDownloading] = useState(false);
+  const [pdfError,setPdfError] = useState('');
 
   useEffect(() => {
     let alive = true;
@@ -47,11 +56,11 @@ export default function InvoiceDetail({ invoiceId, onBack, onEdit }: InvoiceDeta
     }
     void loadInvoice();
     return () => { alive = false; };
-  }, [invoiceId]);
+  }, [invoiceId, revision]);
 
   async function handleMarkAsPaid() {
-    if (!invoice) return;
-
+    if (!invoice || updatingStatus) return;
+    if (!confirm('Mark this invoice as Paid without recording a bank credit? This does not add money to actual collections. Use Record payment if the receipt is known.')) return;
     setUpdatingStatus(true);
     try {
       const { error } = await supabase
@@ -62,6 +71,7 @@ export default function InvoiceDetail({ invoiceId, onBack, onEdit }: InvoiceDeta
       if (error) throw error;
 
       setInvoice({ ...invoice, status: 'Paid' });
+      setRevision(r=>r+1);
       alert('Invoice marked as paid!');
     } catch (error) {
       console.error('Error updating invoice:', error);
@@ -71,10 +81,14 @@ export default function InvoiceDetail({ invoiceId, onBack, onEdit }: InvoiceDeta
     }
   }
 
-  function handleDownloadPDF() {
-    if (invoice && companySettings) {
-      generateInvoicePDF(invoice, companySettings);
-    }
+  async function handleDownloadPDF() {
+    if (!invoice || !companySettings || downloading) return;
+    setDownloading(true);setPdfError('');
+    try {
+      const {downloadInvoiceFile}=await import('../lib/directPdf');
+      await downloadInvoiceFile(invoice,companySettings,template);
+    } catch(err) { setPdfError(errorMessage(err,'Unable to download PDF. Use Print / Save PDF to retry.')); }
+    finally {setDownloading(false);}
   }
 
   if (loading) {
@@ -107,23 +121,31 @@ export default function InvoiceDetail({ invoiceId, onBack, onEdit }: InvoiceDeta
           Back to Invoices
         </button>
         <div className="flex flex-wrap gap-3">
-          <Button type="button" variant="secondary" onClick={() => onEdit(invoice.id)}>
+          <Button type="button" variant="secondary" disabled={Number(invoice.recorded_payment_total??0)>0} onClick={() => onEdit(invoice.id)}>
             <Edit3 className="h-4 w-4 mr-2" />
             Edit Invoice
           </Button>
-          {invoice.status !== 'Paid' && (
+          <Button variant="secondary" onClick={()=>onDuplicate(invoice.id)}><Copy size={16}/> Duplicate invoice</Button>
+          {invoice.status !== 'Paid' && invoice.payment_legacy_paid == null && (
             <Button onClick={handleMarkAsPaid} disabled={updatingStatus} variant="success">
               <CheckCircle className="h-4 w-4 mr-2" />
               Mark as Paid
             </Button>
           )}
-          <Button onClick={handleDownloadPDF} disabled={!companySettings}>
+          <Button onClick={handleDownloadPDF} disabled={!companySettings||downloading}>
             <Download className="h-4 w-4 mr-2" />
-            Download PDF
+            {downloading?'Preparing PDF…':'Download PDF'}
           </Button>
+          <Button variant="secondary" disabled={!companySettings} onClick={()=>companySettings&&generateInvoicePDF(invoice,companySettings)}><Printer size={16}/> Print / Save PDF</Button>
         </div>
       </div>
 
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="w-full sm:w-64"><Select label="Download PDF template" value={template} options={[{value:'modern',label:'Modern — navy & teal'},{value:'classic',label:'Classic — slate'}]} onChange={e=>setTemplate(e.target.value as PdfTemplate)}/></div>
+        {Number(invoice.recorded_payment_total??0)>0&&<p className="text-sm text-slate-600">Editing is locked while active receipts exist. Void/correct them before changing invoice details.</p>}
+      </div>
+      {pdfError&&<p role="alert" className="text-red-700 text-sm">{pdfError}</p>}
+      <InvoicePayments invoice={invoice} onChanged={()=>setRevision(r=>r+1)}/>
       <div className="bg-white rounded-lg shadow-lg overflow-hidden border-t-4 border-orange-500">
         <div className="bg-gradient-to-br from-slate-800 via-slate-700 to-slate-900 text-white p-4 sm:p-8 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-64 h-64 bg-orange-500 opacity-10 rounded-full -mr-32 -mt-32"></div>
@@ -187,6 +209,7 @@ export default function InvoiceDetail({ invoiceId, onBack, onEdit }: InvoiceDeta
 
           <div className="mb-6">
             <StatusBadge status={invoice.status} />
+            {Number(invoice.recorded_payment_total??0)>0 && invoice.status!=='Paid'&&<span className="ml-2 text-sm font-semibold text-teal-700">Partially settled</span>}
           </div>
 
           <div className="overflow-x-auto mb-8 bg-white rounded-lg shadow-sm">

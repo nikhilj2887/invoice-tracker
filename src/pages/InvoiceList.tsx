@@ -3,6 +3,7 @@ import { Search, Eye } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import type { InvoiceSummary } from '../lib/analytics';
 import { formatCurrency, formatDateShort, localDateKey } from '../lib/invoiceUtils';
+import { fromMinorUnits, toMinorUnits } from '../lib/money';
 import StatusBadge from '../components/StatusBadge';
 import Input from '../components/Input';
 
@@ -14,7 +15,7 @@ export default function InvoiceList({ onViewInvoice }: InvoiceListProps) {
   const PAGE_SIZE = 25;
   const [invoices, setInvoices] = useState<InvoiceSummary[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'All' | 'Paid' | 'Pending' | 'Overdue'>('All');
+  const [statusFilter, setStatusFilter] = useState<'All' | 'Paid' | 'Pending' | 'Overdue' | 'Partial'>('All');
   const [page, setPage] = useState(0);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -68,7 +69,7 @@ export default function InvoiceList({ onViewInvoice }: InvoiceListProps) {
             />
           </div>
           <div className="flex flex-wrap gap-2">
-            {(['All', 'Paid', 'Pending', 'Overdue'] as const).map((status) => (
+            {(['All', 'Paid', 'Pending', 'Overdue', 'Partial'] as const).map((status) => (
               <button
                 key={status}
                 aria-pressed={statusFilter === status}
@@ -79,7 +80,7 @@ export default function InvoiceList({ onViewInvoice }: InvoiceListProps) {
                     : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                 }`}
               >
-                {status}
+                {status==='Partial'?'Partial':status}
               </button>
             ))}
           </div>
@@ -119,6 +120,8 @@ export default function InvoiceList({ onViewInvoice }: InvoiceListProps) {
                     </td>
                     <td className="px-6 py-4 text-sm">
                       <StatusBadge status={invoice.status} />
+                      {Number(invoice.recorded_payment_total??0)>0 && invoice.status!=='Paid'&&<div className="mt-1 text-xs text-slate-600">Partial · {formatCurrency(fromMinorUnits(toMinorUnits(invoice.total)-toMinorUnits(invoice.recorded_payment_total??0)),invoice.currency)} due</div>}
+                      {invoice.status==='Paid' && Number(invoice.recorded_payment_total??0)<Number(invoice.total)&&<div className="mt-1 text-xs text-slate-600">Receipt not fully recorded</div>}
                     </td>
                     <td className="px-6 py-4 text-sm">
                       <button

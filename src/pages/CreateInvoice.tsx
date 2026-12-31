@@ -20,6 +20,7 @@ interface CreateInvoiceProps {
   onSuccess: () => void;
   onCancel?: () => void;
   invoiceId?: string;
+  duplicateFromId?: string;
 }
 
 const blankItem = (): LineItem => ({ description: '', quantity: 1, price: 0 });
@@ -30,7 +31,7 @@ const defaultDueDate = () => {
   return localDateKey(date);
 };
 
-export default function CreateInvoice({ onSuccess, onCancel, invoiceId }: CreateInvoiceProps) {
+export default function CreateInvoice({ onSuccess, onCancel, invoiceId, duplicateFromId }: CreateInvoiceProps) {
   const isEditMode = Boolean(invoiceId);
   const [clients, setClients] = useState<Client[]>([]);
   const [selectedClientId, setSelectedClientId] = useState('');
@@ -72,20 +73,21 @@ export default function CreateInvoice({ onSuccess, onCancel, invoiceId }: Create
         }
         if (!alive) return;
         setClients(records);
-        if (invoiceId) {
+        if (invoiceId || duplicateFromId) {
           const { data, error } = await supabase.from('invoices').select('*, invoice_items(*)')
-            .eq('id', invoiceId).single();
+            .eq('id', invoiceId ?? duplicateFromId).single();
           if (error) throw error;
           if (!alive) return;
           const invoice = data as Invoice & { invoice_items: InvoiceItem[] };
-          originalArchivedClient.current = invoice.client_id;
-          setSelectedClientId(invoice.client_id ?? '');
-          setInvoiceNumber(invoice.invoice_number);
-          setInvoiceDate(invoice.invoice_date);
-          setDueDate(invoice.due_date);
+          if (invoiceId && Number(invoice.recorded_payment_total ?? 0) > 0) throw new Error('This invoice has active recorded payments. Correct or void the receipts before editing.');
+          originalArchivedClient.current = invoiceId ? invoice.client_id : null;
+          setSelectedClientId(invoiceId || records.some(c=>c.id===invoice.client_id && !c.archived_at) ? invoice.client_id ?? '' : '');
+          setInvoiceNumber(invoiceId ? invoice.invoice_number : '');
+          setInvoiceDate(invoiceId ? invoice.invoice_date : localDateKey());
+          setDueDate(invoiceId ? invoice.due_date : defaultDueDate());
           setCurrency(invoice.currency);
           setNotes(invoice.notes ?? '');
-          setExpectedUpdatedAt(invoice.updated_at ?? null);
+          setExpectedUpdatedAt(invoiceId ? invoice.updated_at ?? null : null);
           setTaxRate(invoice.subtotal > 0 ? (invoice.tax / invoice.subtotal) * 100 : 0);
           const items = [...(invoice.invoice_items ?? [])]
             .sort((a, b) => (a.line_position ?? 0) - (b.line_position ?? 0))
@@ -111,7 +113,7 @@ export default function CreateInvoice({ onSuccess, onCancel, invoiceId }: Create
     }
     void initialize();
     return () => { alive = false; };
-  }, [invoiceId]);
+  }, [invoiceId, duplicateFromId]);
 
   function updateLineItem(index: number, field: keyof LineItem, value: string | number) {
     setLineItems(items => items.map((item, i) => i === index ? { ...item, [field]: value } : item));
@@ -209,10 +211,10 @@ export default function CreateInvoice({ onSuccess, onCancel, invoiceId }: Create
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-          {isEditMode ? 'Edit Invoice' : 'Create Invoice'}
+          {isEditMode ? 'Edit Invoice' : duplicateFromId ? 'Duplicate Invoice' : 'Create Invoice'}
         </h1>
         <p className="text-gray-600 mt-1">
-          {isEditMode ? 'Update invoice details and line items' : 'Create a new invoice for your client'}
+          {isEditMode ? 'Update invoice details and line items' : duplicateFromId ? 'Review copied client, currency, tax and line items. Dates and invoice number are new; payment history is not copied.' : 'Create a new invoice for your client'}
         </p>
       </div>
 

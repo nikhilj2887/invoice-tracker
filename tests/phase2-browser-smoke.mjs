@@ -33,6 +33,7 @@ try {
     if(url.pathname==='/rest/v1/company_settings')return fulfill(req.headers().accept?.includes('object')?setting:[setting]);
     if(url.pathname==='/rest/v1/clients')return fulfill(clients);
     if(url.pathname==='/rest/v1/rpc/list_invoice_page')return fulfill({rows:rows.slice(0,20),total:rows.length});
+    if(url.pathname==='/rest/v1/invoice_payments')return fulfill([]);
     if(url.pathname==='/rest/v1/invoices'){
       const id=url.searchParams.get('id');
       if(id && req.method()==='PATCH') {

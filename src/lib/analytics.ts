@@ -13,6 +13,8 @@ export interface InvoiceSummary {
   total: number;
   currency: Currency;
   status: 'Paid' | 'Pending' | 'Overdue';
+  recorded_payment_total?: number;
+  payment_legacy_paid?: boolean | null;
 }
 
 /** One narrow paginated read instead of five overlapping full-table reads.
@@ -21,7 +23,7 @@ export async function loadDashboardInvoices(): Promise<InvoiceSummary[]> {
   const invoices: InvoiceSummary[] = [];
   for (let offset = 0; ; offset += 200) {
     const { data, error } = await supabase.from('invoices')
-      .select('id, invoice_number, client_id, client:clients(id,name), invoice_date, due_date, created_at, total, currency, status')
+      .select('id, invoice_number, client_id, client:clients(id,name), invoice_date, due_date, created_at, total, currency, status, recorded_payment_total, payment_legacy_paid')
       .order('created_at', { ascending: false, nullsFirst: false }).order('id', { ascending: false })
       .range(offset, offset + 199);
     if (error) throw error;

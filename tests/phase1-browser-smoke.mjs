@@ -61,6 +61,7 @@ try {
       invoice.total=invoice.subtotal;
       invoices=[invoice];return fulfill({id:invoice.id,invoice_number:invoice.invoice_number,reused:false});
     }
+    if(path==='/rest/v1/invoice_payments') return fulfill([]);
     if(path==='/rest/v1/invoices' && method==='GET') return fulfill(route.request().headers().accept?.includes('object')?invoices[0]:invoices);
     return fulfill({message:'Unexpected mock endpoint '+method+' '+path},404);
   });
@@ -88,7 +89,7 @@ try {
   await page.getByRole('button',{name:'View',exact:true}).click();
   await page.getByRole('button',{name:'Edit Invoice'}).waitFor();
   const popupPromise=page.waitForEvent('popup');
-  await page.getByRole('button',{name:'Download PDF'}).click();
+  await page.getByRole('button',{name:'Print / Save PDF'}).click();
   const popup=await popupPromise;
   await popup.getByText('RapidNest Test',{exact:true}).waitFor();
   assert.match((await popup.locator('body').innerText()).replace(/\s+/g,' '),/DKK 22,600.00/);

@@ -1,3 +1,5 @@
+> **V2 release gate:** This feature branch and draft PR are not approved for production. Review [Phase 1](docs/PHASE_1.md) and [combined Phases 3 & 4](docs/PHASE_34.md) before any merge, migration or deployment. Validate both migrations and actual Supabase behavior in an isolated test project first.
+
 > Phase 1 release gate: Do not deploy this feature branch before approval and Supabase migration verification. See [Phase 1 release notes](docs/PHASE_1.md). The upgraded Vite toolchain requires a compatible Node.js build runtime.
 
 # Deployment Guide
@@ -41,7 +43,7 @@ In the Vercel project settings:
    - Name: `VITE_SUPABASE_ANON_KEY`
      Value: Your Supabase anon/public key
 
-3. Apply to all environments (Production, Preview, Development)
+3. Use separate, appropriately scoped Supabase projects for Production, Preview and Development. Do not point an experimental preview at production data.
 
 ### Step 4: Deploy
 
@@ -195,7 +197,7 @@ After deploying, verify:
 **Problem**: RLS policies blocking access
 **Solution**:
 1. Check that RLS policies exist
-2. Verify policies allow public access (for single-user app)
+2. Verify authenticated ownership-scoped policies and explicit grants; never allow anonymous/public financial data access.
 3. Check Supabase project status
 
 ## Continuous Deployment

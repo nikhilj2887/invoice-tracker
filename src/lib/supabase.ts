@@ -49,6 +49,8 @@ export interface Invoice {
   status: 'Paid' | 'Pending' | 'Overdue';
   currency: Currency;
   payment_method: string | null;
+  recorded_payment_total?: number;
+  payment_legacy_paid?: boolean | null;
   notes: string | null;
   updated_at: string | null;
   created_at: string;
@@ -71,4 +73,21 @@ export interface InvoiceWithClient extends Invoice {
 export interface InvoiceWithDetails extends Invoice {
   client: Client | null;
   invoice_items: InvoiceItem[];
+}
+
+export interface InvoicePayment {
+  id: string;
+  invoice_id: string;
+  currency: Currency;
+  amount_applied: number;
+  received_inr: number;
+  bank_charges_inr: number;
+  deductions_inr: number;
+  receipt_date: string;
+  reference: string;
+  payment_method: 'Bank transfer' | 'Cash' | 'Card' | 'Other';
+  notes: string;
+  created_at: string;
+  voided_at: string | null;
+  void_reason: string | null;
 }
