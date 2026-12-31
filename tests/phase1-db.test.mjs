@@ -46,6 +46,16 @@ test('phase 1 migration and RPCs in an isolated, seeded PostgreSQL engine', asyn
       INSERT INTO invoice_items(invoice_id,description,quantity,price,total) VALUES ('${LEGACY}','Original',1,11300,11300);
       INSERT INTO invoices(invoice_number,invoice_date,due_date,currency,subtotal,total) VALUES ('LEGACY-UNOWNED','2026-12-01','2026-12-30','INR',10,10);
     `);
+    // Reproduce observed production drift: the public client read policy
+    // bypassed ownership and the original uniqueness/currency constraints were
+    // absent. Keep fixture records, then confirm the migration reconciles both.
+    await db.exec(`
+      DROP POLICY "Users can delete own clients" ON public.clients;
+      CREATE POLICY "Users can delete their clients" ON public.clients FOR DELETE TO PUBLIC USING (auth.uid()=user_id);
+      CREATE POLICY "Enable read access for all users" ON public.clients FOR SELECT TO PUBLIC USING (true);
+      ALTER TABLE public.invoices DROP CONSTRAINT invoices_invoice_number_key;
+      ALTER TABLE public.invoices DROP CONSTRAINT invoices_currency_check;
+    `);
     const tables=['clients','invoices','invoice_items','company_settings'];
     const snapshot = async () => {
       const result={};
@@ -73,6 +83,18 @@ test('phase 1 migration and RPCs in an isolated, seeded PostgreSQL engine', asyn
       (await db.query('SELECT save_invoice_v2($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10) AS result',
         [id,client,date,due,currency,rate,notes,JSON.stringify(items),version,request])).rows[0].result;
     await asUser(A);
+    await t.test('observed production drift is reconciled without rewriting existing data', async () => {
+      assert.deepEqual((await db.query('SELECT id FROM clients ORDER BY id')).rows,[{id:CA}]);
+      await assert.rejects(db.query('UPDATE clients SET user_id=$1 WHERE id=$2',[B,CA]),/row-level security/);
+      await assert.rejects(db.query('DELETE FROM clients WHERE id=$1',[CA]));
+      await asUser(B);
+      assert.deepEqual((await db.query('SELECT id FROM clients ORDER BY id')).rows,[{id:CB}]);
+      await assert.rejects(db.query("INSERT INTO invoices(invoice_number,user_id,client_id,due_date,currency) VALUES ('INV-2026-015',$1,$2,'2027-02-01','USD')",[B,CB]),/unique constraint/);
+      await assert.rejects(db.query("INSERT INTO invoices(invoice_number,user_id,client_id,due_date,currency) VALUES ('INV-2026-9999',$1,$2,'2027-02-01','XYZ')",[B,CB]),/check constraint/);
+      await db.exec('RESET ROLE; SET ROLE anon');
+      await assert.rejects(db.query('SELECT id FROM clients'),/permission denied/);
+      await asUser(A);
+    });
     let created;
     await t.test('DKK invoice save assigns next historical annual number and exact totals', async () => {
       created=await save();
