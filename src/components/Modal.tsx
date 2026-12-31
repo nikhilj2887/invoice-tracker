@@ -1,43 +1,36 @@
-import React, { useEffect } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   title: string;
-  children: React.ReactNode;
+  children: ReactNode;
   maxWidth?: string;
 }
 
 export default function Modal({ isOpen, onClose, title, children, maxWidth = 'max-w-2xl' }: ModalProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'unset';
-    }
-    return () => {
-      document.body.style.overflow = 'unset';
-    };
+    const dialog = ref.current;
+    if (!isOpen || !dialog) return;
+    dialog.showModal();
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { dialog.close(); document.body.style.overflow = previous; };
   }, [isOpen]);
 
   if (!isOpen) return null;
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="absolute inset-0 bg-black bg-opacity-50" onClick={onClose}></div>
-      <div className={`relative bg-white rounded-lg shadow-xl ${maxWidth} w-full mx-4 max-h-[90vh] overflow-y-auto`}>
-        <div className="flex items-center justify-between p-6 border-b">
-          <h2 className="text-2xl font-bold text-gray-900">{title}</h2>
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 transition-colors"
-          >
-            <X className="h-6 w-6" />
-          </button>
-        </div>
-        <div className="p-6">{children}</div>
+  return <dialog ref={ref} aria-labelledby={titleId} className={`workspace-modal ${maxWidth}`}
+    onCancel={e => { e.preventDefault(); onClose(); }}
+    onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="bg-white rounded-xl overflow-hidden">
+      <div className="flex items-center justify-between gap-3 p-4 sm:p-6 border-b border-slate-200">
+        <h2 id={titleId} className="text-xl font-bold text-slate-900">{title}</h2>
+        <button type="button" aria-label="Close dialog" onClick={onClose} className="icon-button"><X size={20} /></button>
       </div>
+      <div className="p-4 sm:p-6">{children}</div>
     </div>
-  );
+  </dialog>;
 }

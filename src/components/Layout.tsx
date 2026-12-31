@@ -1,71 +1,94 @@
-import React from 'react';
-import { LayoutDashboard, FileText, Users, Receipt, Settings, LogOut } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { LayoutDashboard, FileText, Users, Receipt, Settings, LogOut, Plus, Menu, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { signOut } from '../lib/auth';
 
+type Page = 'dashboard' | 'invoices' | 'clients' | 'create' | 'settings';
 interface LayoutProps {
-  children: React.ReactNode;
-  currentPage: 'dashboard' | 'invoices' | 'clients' | 'create' | 'settings';
-  onNavigate: (page: 'dashboard' | 'invoices' | 'clients' | 'create' | 'settings') => void;
+  children: ReactNode;
+  currentPage: Page;
+  onNavigate: (page: Page) => void;
 }
 
-export default function Layout({ children, currentPage, onNavigate }: LayoutProps) {
-  const navItems = [
-    { id: 'dashboard' as const, label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'invoices' as const, label: 'Invoices', icon: FileText },
-    { id: 'create' as const, label: 'Create Invoice', icon: Receipt },
-    { id: 'clients' as const, label: 'Clients', icon: Users },
-    { id: 'settings' as const, label: 'Settings', icon: Settings },
-  ];
+const navItems = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'invoices', label: 'Invoices', icon: FileText },
+  { id: 'create', label: 'Create Invoice', icon: Plus },
+  { id: 'clients', label: 'Clients', icon: Users },
+  { id: 'settings', label: 'Settings', icon: Settings },
+] as const;
 
+export default function Layout({ children, currentPage, onNavigate }: LayoutProps) {
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem('rapidnest-sidebar-collapsed') === 'true'; } catch { return false; }
+  });
+  const drawer = useRef<HTMLDialogElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 1024px)');
+    function closeAtDesktop() { if (query.matches && drawer.current?.open) drawer.current.close(); }
+    query.addEventListener('change', closeAtDesktop);
+    return () => query.removeEventListener('change', closeAtDesktop);
+  }, []);
+
+  function toggleSidebar() {
+    const next = !collapsed;
+    setCollapsed(next);
+    try { localStorage.setItem('rapidnest-sidebar-collapsed', String(next)); } catch { /* optional preference */ }
+  }
+
+  function navigate(page: Page) {
+    drawer.current?.close();
+    onNavigate(page);
+    window.scrollTo(0, 0);
+  }
   async function handleSignOut() {
     if (confirm('Are you sure you want to sign out?')) {
-      await signOut();
-      window.location.reload();
+      try { await signOut(); window.location.reload(); } catch { alert('Unable to sign out. Please retry.'); }
     }
   }
 
-  return (
-    <div className="min-h-screen bg-gray-50">
-      <nav className="bg-white shadow-sm border-b">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center">
-              <Receipt className="h-8 w-8 text-blue-600" />
-              <span className="ml-2 text-xl font-bold text-gray-900">InvoiceTracker</span>
-            </div>
-            <div className="flex items-center space-x-4">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = currentPage === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => onNavigate(item.id)}
-                    className={`flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                      isActive
-                        ? 'bg-blue-50 text-blue-700'
-                        : 'text-gray-700 hover:bg-gray-100'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 mr-2" />
-                    {item.label}
-                  </button>
-                );
-              })}
-              <button
-                onClick={handleSignOut}
-                className="flex items-center px-3 py-2 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"
-              >
-                <LogOut className="h-4 w-4 mr-2" />
-                Sign Out
-              </button>
-            </div>
-          </div>
-        </div>
+  function navigation(compact: boolean) {
+    return <>
+      <div className="workspace-brand">
+        <span className="brand-mark"><Receipt size={24} aria-hidden="true" /></span>
+        {!compact && <div><div className="brand-name">RapidNest</div><div className="brand-caption">Finance Tracker</div></div>}
+      </div>
+      <nav aria-label="Main navigation" className="workspace-nav">
+        {navItems.map(({ id, label, icon: Icon }) => <button type="button" key={id}
+          aria-current={currentPage === id ? 'page' : undefined} aria-label={label} title={compact ? label : undefined}
+          className={`workspace-link ${currentPage === id ? 'active' : ''} ${id === 'create' ? 'create-link' : ''}`}
+          onClick={() => navigate(id)}>
+          <Icon size={19} aria-hidden="true" />{!compact && <span>{label}</span>}
+        </button>)}
       </nav>
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {children}
-      </main>
+      <div className="workspace-bottom">
+        <button type="button" onClick={handleSignOut} aria-label="Sign Out" title={compact ? 'Sign Out' : undefined} className="workspace-link"><LogOut size={19} aria-hidden="true" />{!compact && <span>Sign Out</span>}</button>
+      </div>
+    </>;
+  }
+
+  return <div className={`workspace ${collapsed ? 'sidebar-collapsed' : ''}`}>
+    <a href="#main-content" className="skip-link">Skip to content</a>
+    <aside className="workspace-sidebar">
+      {navigation(collapsed)}
+    </aside>
+    <dialog ref={drawer} className="mobile-drawer" aria-label="Navigation" onClick={e => {
+      if (e.target === e.currentTarget) e.currentTarget.close();
+    }} onClose={() => menuButton.current?.focus()}>
+      <div className="drawer-content">
+        <button className="drawer-close" aria-label="Close navigation" onClick={() => drawer.current?.close()}><X size={22} /></button>
+        {navigation(false)}
+      </div>
+    </dialog>
+    <div className="workspace-body">
+      <header className="workspace-header">
+        <button ref={menuButton} type="button" className="mobile-menu icon-button" aria-label="Open navigation" onClick={() => drawer.current?.showModal()}><Menu size={23} /></button>
+        <button type="button" className="desktop-toggle icon-button" aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'} onClick={toggleSidebar}>{collapsed ? <PanelLeftOpen size={21} /> : <PanelLeftClose size={21} />}</button>
+        <div className="header-location"><span>RapidNest</span><span className="header-divider">/</span><strong>{navItems.find(i => i.id === currentPage)?.label}</strong></div>
+        <div className="header-account"><span className="account-avatar" aria-hidden="true">RN</span><span>Company workspace</span></div>
+      </header>
+      <main id="main-content" tabIndex={-1} className="workspace-main">{children}</main>
     </div>
-  );
+  </div>;
 }

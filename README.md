@@ -1,16 +1,16 @@
-# Invoice Tracker
+# RapidNest Finance Tracker
 
-A complete, production-ready invoice tracking web application for solo business owners. Built with React, TypeScript, TailwindCSS, and Supabase.
+A single-owner invoice and finance tracking web application. The V2 feature branch is for review; production release requires the documented preflight. Built with React, TypeScript, TailwindCSS, and Supabase.
 
 ## Features
 
-- **Dashboard Analytics** - View key metrics including total invoices, revenue, pending payments, and overdue invoices
+- **Dashboard Analytics** - View currency-specific billed, marked-paid, outstanding and overdue totals; filter by period and client.
 - **Invoice Management** - Create, view, and manage professional invoices with automatic numbering
 - **Client Management** - Store and manage client information
 - **PDF Generation** - Download beautifully designed, branded invoice PDFs
 - **Status Tracking** - Automatic detection of overdue invoices
 - **Search & Filter** - Easily find invoices by client name, invoice number, or status
-- **Revenue Analytics** - Track monthly revenue and top clients
+- **Billing Analytics** - View original-currency billing trends, aging, upcoming due invoices and top clients. Paid invoice values are not actual bank receipts.
 
 ## Tech Stack
 
@@ -246,3 +246,7 @@ Built with modern web technologies:
 ## Phase 1 validation
 
 Run `npm ci`, `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. The database tests use an embedded, seeded PostgreSQL engine (PGlite), never a live Supabase project. For the optional mock browser smoke test, install Chromium using `npx playwright install chromium` and run `npm run test:browser`. See [Phase 1 notes](docs/PHASE_1.md).
+
+## Phase 2 — Responsive workspace and dashboard
+
+See [Phase 2 notes](docs/PHASE_2.md) for financial definitions, responsive navigation, test results and deferred payment/expense functionality. Run both `npm run test:browser` and `npm run test:browser:phase2` after installing Chromium. No database migration was added in Phase 2; the Phase 1 release gate still applies.

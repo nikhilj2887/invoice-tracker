@@ -126,9 +126,9 @@ export default function ClientManagement() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Clients</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">Clients</h1>
           <p className="text-gray-600 mt-1">Manage your client information</p>
         </div>
         <Button onClick={openCreateModal}>
@@ -138,13 +138,13 @@ export default function ClientManagement() {
       </div>
 
       {error && <div role="alert" className="rounded bg-red-50 p-3 text-red-700">{error} <button className="underline" onClick={loadClients}>Retry</button></div>}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button variant={showArchived ? 'secondary' : 'primary'} onClick={() => setShowArchived(false)}>Active clients</Button>
         <Button variant={showArchived ? 'primary' : 'secondary'} onClick={() => setShowArchived(true)}>Archived clients</Button>
       </div>
-      <div className="bg-white rounded-lg shadow overflow-hidden">
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full">
+          <table className="w-full min-w-[640px]">
             <thead className="bg-gray-50 border-y border-gray-200">
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
@@ -163,9 +163,9 @@ export default function ClientManagement() {
                     <td className="px-6 py-4 text-sm text-gray-600">{client.phone || '-'}</td>
                     <td className="px-6 py-4 text-sm text-gray-600">{client.address || '-'}</td>
                     <td className="px-6 py-4 text-sm">
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <button
-                          onClick={() => openEditModal(client)}
+                          aria-label={`Edit client ${client.name}`} onClick={() => openEditModal(client)}
                           className="text-blue-600 hover:text-blue-800"
                         >
                           <Edit className="h-4 w-4" />

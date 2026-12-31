@@ -38,11 +38,11 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-blue-100 flex items-center justify-center p-4">
-      <div className="bg-white rounded-lg shadow-xl p-8 w-full max-w-md">
+    <div className="min-h-screen bg-gradient-to-br from-slate-100 to-teal-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-lg shadow-lg border border-slate-200 p-6 sm:p-8 w-full max-w-md">
         <div className="flex items-center justify-center mb-8">
-          <Receipt className="h-12 w-12 text-blue-600 mr-3" />
-          <h1 className="text-3xl font-bold text-gray-900">InvoiceTracker</h1>
+          <Receipt className="h-10 w-10 text-teal-700 shrink-0 mr-3" />
+          <h1 className="text-2xl font-bold text-slate-900">RapidNest Finance Tracker</h1>
         </div>
 
         <h2 className="text-2xl font-bold text-gray-900 mb-6 text-center">
@@ -83,7 +83,7 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
           <button
             type="button"
             onClick={() => setIsSignUp(!isSignUp)}
-            className="text-blue-600 hover:text-blue-800 text-sm font-medium"
+            className="text-teal-700 hover:text-teal-800 text-sm font-medium"
           >
             {isSignUp
               ? 'Already have an account? Sign In'
@@ -91,16 +91,6 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
           </button>
         </div>
 
-        {!isSignUp && (
-          <div className="mt-8 p-4 bg-blue-50 rounded-lg">
-            <p className="text-sm text-gray-700 mb-2">
-              <strong>Demo Account:</strong>
-            </p>
-            <p className="text-xs text-gray-600">
-              Create a new account to get started with your invoice tracking system.
-            </p>
-          </div>
-        )}
       </div>
     </div>
   );

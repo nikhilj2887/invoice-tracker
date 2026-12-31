@@ -98,7 +98,7 @@ export default function InvoiceDetail({ invoiceId, onBack, onEdit }: InvoiceDeta
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           onClick={onBack}
           className="flex items-center text-gray-600 hover:text-gray-900"
@@ -106,7 +106,7 @@ export default function InvoiceDetail({ invoiceId, onBack, onEdit }: InvoiceDeta
           <ArrowLeft className="h-5 w-5 mr-2" />
           Back to Invoices
         </button>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Button type="button" variant="secondary" onClick={() => onEdit(invoice.id)}>
             <Edit3 className="h-4 w-4 mr-2" />
             Edit Invoice
@@ -125,20 +125,20 @@ export default function InvoiceDetail({ invoiceId, onBack, onEdit }: InvoiceDeta
       </div>
 
       <div className="bg-white rounded-lg shadow-lg overflow-hidden border-t-4 border-orange-500">
-        <div className="bg-gradient-to-br from-slate-800 via-slate-700 to-slate-900 text-white p-8 relative overflow-hidden">
+        <div className="bg-gradient-to-br from-slate-800 via-slate-700 to-slate-900 text-white p-4 sm:p-8 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-64 h-64 bg-orange-500 opacity-10 rounded-full -mr-32 -mt-32"></div>
           <div className="absolute bottom-0 left-0 w-48 h-48 bg-orange-400 opacity-10 rounded-full -ml-24 -mb-24"></div>
-          <div className="flex justify-between items-start relative z-10">
+          <div className="flex flex-col sm:flex-row gap-5 justify-between items-start relative z-10">
             <div>
               <h1 className="text-4xl font-bold mb-2 tracking-tight">INVOICE</h1>
               <p className="text-orange-300 text-lg font-semibold">#{invoice.invoice_number}</p>
             </div>
-            <div className="text-right">
+            <div className="sm:text-right min-w-0 break-words">
               {companySettings?.logo_url && (
                 <img
                   src={companySettings.logo_url}
                   alt="Company Logo"
-                  className="h-16 ml-auto mb-3 drop-shadow-lg"
+                  className="max-h-16 max-w-full sm:ml-auto mb-3 drop-shadow-lg"
                 />
               )}
               <h2 className="text-2xl font-bold mb-2">{companySettings?.company_name || 'Your Company Name'}</h2>
@@ -149,7 +149,7 @@ export default function InvoiceDetail({ invoiceId, onBack, onEdit }: InvoiceDeta
           </div>
         </div>
 
-        <div className="p-8 bg-gradient-to-b from-gray-50 to-white">
+        <div className="p-4 sm:p-8 bg-gradient-to-b from-gray-50 to-white">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
             <div className="bg-white p-5 rounded-lg shadow-sm border-l-4 border-slate-600">
               <h3 className="text-sm font-semibold text-slate-700 uppercase mb-3 flex items-center">
@@ -190,7 +190,7 @@ export default function InvoiceDetail({ invoiceId, onBack, onEdit }: InvoiceDeta
           </div>
 
           <div className="overflow-x-auto mb-8 bg-white rounded-lg shadow-sm">
-            <table className="w-full">
+            <table className="w-full min-w-[520px]">
               <thead className="bg-gradient-to-r from-slate-700 to-slate-600 border-b-2 border-orange-400">
                 <tr>
                   <th className="px-6 py-4 text-left text-xs font-bold text-white uppercase tracking-wider">
@@ -225,17 +225,17 @@ export default function InvoiceDetail({ invoiceId, onBack, onEdit }: InvoiceDeta
           </div>
 
           <div className="flex justify-end">
-            <div className="w-80 bg-gradient-to-br from-slate-50 to-orange-50 p-6 rounded-lg shadow-md border border-slate-200">
+            <div className="w-full max-w-[20rem] bg-gradient-to-br from-slate-50 to-orange-50 p-4 sm:p-6 rounded-lg shadow-md border border-slate-200">
               <div className="space-y-3">
-                <div className="flex justify-between text-gray-700 pb-2">
+                <div className="flex flex-wrap justify-between gap-2 text-gray-700 pb-2">
                   <span className="font-medium">Subtotal:</span>
                   <span className="font-semibold">{formatCurrency(invoice.subtotal, invoice.currency)}</span>
                 </div>
-                <div className="flex justify-between text-gray-700 pb-3 border-b border-gray-300">
+                <div className="flex flex-wrap justify-between gap-2 text-gray-700 pb-3 border-b border-gray-300">
                   <span className="font-medium">Tax:</span>
                   <span className="font-semibold">{formatCurrency(invoice.tax, invoice.currency)}</span>
                 </div>
-                <div className="flex justify-between text-xl font-bold bg-gradient-to-r from-slate-700 to-slate-800 text-white p-4 rounded-lg shadow-sm">
+                <div className="flex flex-wrap justify-between gap-2 text-xl font-bold bg-gradient-to-r from-slate-700 to-slate-800 text-white p-4 rounded-lg shadow-sm">
                   <span>Total:</span>
                   <span className="text-orange-300">{formatCurrency(invoice.total, invoice.currency)}</span>
                 </div>
@@ -250,7 +250,7 @@ export default function InvoiceDetail({ invoiceId, onBack, onEdit }: InvoiceDeta
                   <span className="w-2 h-2 bg-amber-500 rounded-full mr-2"></span>
                   Notes
                 </h3>
-                <p className="text-gray-700 text-sm whitespace-pre-wrap leading-relaxed">{invoice.notes}</p>
+                <p className="text-gray-700 text-sm whitespace-pre-wrap break-words leading-relaxed">{invoice.notes}</p>
               </div>
             </div>
           )}

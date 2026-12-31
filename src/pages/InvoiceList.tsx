@@ -51,30 +51,31 @@ export default function InvoiceList({ onViewInvoice }: InvoiceListProps) {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-gray-900">Invoices</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">Invoices</h1>
         <p className="text-gray-600 mt-1">Manage and track all your invoices</p>
       </div>
 
-      <div className="bg-white rounded-lg shadow p-6">
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-6">
         <div className="flex flex-col md:flex-row gap-4 mb-6">
-          <div className="flex-1 relative">
+          <div className="flex-1 min-w-0 relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
             <Input
               type="text"
-              placeholder="Search by invoice number or client name..."
+              aria-label="Search invoices" placeholder="Search by invoice number or client name..."
               value={searchTerm}
               onChange={(e) => { setSearchTerm(e.target.value); setPage(0); }}
               className="pl-10 w-full"
             />
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {(['All', 'Paid', 'Pending', 'Overdue'] as const).map((status) => (
               <button
                 key={status}
+                aria-pressed={statusFilter === status}
                 onClick={() => { setStatusFilter(status); setPage(0); }}
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
                   statusFilter === status
-                    ? 'bg-blue-600 text-white'
+                    ? 'bg-teal-700 text-white'
                     : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                 }`}
               >
@@ -85,7 +86,7 @@ export default function InvoiceList({ onViewInvoice }: InvoiceListProps) {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full">
+          <table className="w-full min-w-[680px]">
             <thead className="bg-gray-50 border-y border-gray-200">
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Invoice #</th>
@@ -141,9 +142,9 @@ export default function InvoiceList({ onViewInvoice }: InvoiceListProps) {
           </table>
         </div>
         {!loading && !error && total > 0 && (
-          <div className="flex items-center justify-between gap-3 border-t mt-4 pt-4 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 gap-3 border-t mt-4 pt-4 text-sm">
             <span>{page * PAGE_SIZE + 1}–{Math.min(total, (page + 1) * PAGE_SIZE)} of {total}</span>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button disabled={page === 0} onClick={() => setPage(n => n - 1)} className="border rounded px-3 py-2 disabled:opacity-40">Previous</button>
               <button disabled={(page + 1) * PAGE_SIZE >= total} onClick={() => setPage(n => n + 1)} className="border rounded px-3 py-2 disabled:opacity-40">Next</button>
             </div>

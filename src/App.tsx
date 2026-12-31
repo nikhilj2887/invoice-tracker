@@ -71,7 +71,7 @@ function AppContent() {
 
   return (
     <Layout currentPage={currentPage === 'invoice-detail' ? 'invoices' : currentPage} onNavigate={handleNavigate}>
-      {currentPage === 'dashboard' && <Dashboard />}
+      {currentPage === 'dashboard' && <Dashboard onViewInvoice={handleViewInvoice} onViewAll={() => handleNavigate("invoices")} onCreateInvoice={() => handleNavigate("create")} />}
       {currentPage === 'invoices' && <InvoiceList onViewInvoice={handleViewInvoice} />}
       {currentPage === 'create' && (
         <CreateInvoice

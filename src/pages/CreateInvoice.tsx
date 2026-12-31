@@ -208,7 +208,7 @@ export default function CreateInvoice({ onSuccess, onCancel, invoiceId }: Create
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-gray-900">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
           {isEditMode ? 'Edit Invoice' : 'Create Invoice'}
         </h1>
         <p className="text-gray-600 mt-1">
@@ -216,11 +216,11 @@ export default function CreateInvoice({ onSuccess, onCancel, invoiceId }: Create
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="bg-white rounded-lg shadow p-6 space-y-6">
+      <form onSubmit={handleSubmit} className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <Input label="Invoice Number" value={invoiceNumber || "Assigned when saved"} disabled />
-          <div className="flex gap-2">
-            <div className="flex-1">
+          <div className="flex gap-2 min-w-0">
+            <div className="flex-1 min-w-0">
               <Select
                 label="Client"
                 value={selectedClientId}
@@ -233,7 +233,7 @@ export default function CreateInvoice({ onSuccess, onCancel, invoiceId }: Create
               />
             </div>
             <div className="pt-6">
-              <Button type="button" onClick={() => setShowClientModal(true)}>
+              <Button type="button" aria-label="Add client" onClick={() => setShowClientModal(true)}>
                 <Plus className="h-4 w-4" />
               </Button>
             </div>
@@ -262,7 +262,7 @@ export default function CreateInvoice({ onSuccess, onCancel, invoiceId }: Create
         </div>
 
         <div>
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h3 className="text-lg font-semibold text-gray-900">Line Items</h3>
             <Button type="button" onClick={() => setLineItems(items => [...items, blankItem()])} disabled={lineItems.length >= 500} variant="secondary">
               <Plus className="h-4 w-4 mr-2" />
@@ -274,20 +274,20 @@ export default function CreateInvoice({ onSuccess, onCancel, invoiceId }: Create
             {lineItems.map((item, index) => (
               <div
   key={index}
-  className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start"
+  className="grid grid-cols-2 xl:grid-cols-12 gap-3 items-start rounded-lg border border-slate-200 p-3"
 >
-                <div className="col-span-5">
+                <div className="col-span-2 xl:col-span-5 min-w-0">
                   <Input
-                    placeholder="Description"
+                    label="Description" placeholder="Description"
                     value={item.description}
                     onChange={(e) => updateLineItem(index, 'description', e.target.value)}
                     required
                   />
                 </div>
-                <div className="col-span-2">
+                <div className="col-span-1 xl:col-span-2 min-w-0">
                   <Input
                     type="number"
-                    placeholder="Qty"
+                    label="Quantity" placeholder="Qty"
                     value={item.quantity}
                     onChange={(e) => updateLineItem(index, 'quantity', Number(e.target.value))}
                     min="0.01"
@@ -296,10 +296,10 @@ export default function CreateInvoice({ onSuccess, onCancel, invoiceId }: Create
                     required
                   />
                 </div>
-                <div className="col-span-2">
+                <div className="col-span-1 xl:col-span-2 min-w-0">
                   <Input
                     type="number"
-                    placeholder="Price"
+                    label="Unit price" placeholder="Price"
                     value={item.price}
                     onChange={(e) => updateLineItem(index, 'price', Number(e.target.value))}
                     min="0.01"
@@ -308,12 +308,13 @@ export default function CreateInvoice({ onSuccess, onCancel, invoiceId }: Create
                     required
                   />
                 </div>
-                <div className="col-span-2">
-  <div className="h-[42px] px-3 flex items-center border border-gray-300 rounded-lg bg-gray-100 text-gray-700">
+                <div className="col-span-1 xl:col-span-2 min-w-0">
+  <span className="block text-sm font-medium text-gray-700 mb-1">Line total</span>
+  <div className="min-h-[40px] px-3 py-2 border border-slate-200 rounded-lg bg-slate-50 text-sm break-words text-gray-700">
     {formatCurrency(safeLineTotal(item), currency)}
   </div>
 </div>
-                <div className="col-span-1 pt-2">
+                <div className="col-span-1 xl:col-span-1 pt-7">
                   {lineItems.length > 1 && (
                     <button
                       type="button"
@@ -330,8 +331,8 @@ export default function CreateInvoice({ onSuccess, onCancel, invoiceId }: Create
         </div>
 
         <div className="border-t pt-6">
-          <div className="max-w-md ml-auto space-y-3">
-            <div className="flex justify-between text-gray-700">
+          <div className="max-w-md ml-auto space-y-3 min-w-0">
+            <div className="flex flex-wrap justify-between gap-2 text-gray-700">
               <span>Subtotal:</span>
               <span className="font-medium">{formatCurrency(subtotal, currency)}</span>
             </div>
@@ -371,7 +372,7 @@ export default function CreateInvoice({ onSuccess, onCancel, invoiceId }: Create
         </div>
 
         {formError && <p role="alert" className="rounded bg-red-50 p-3 text-sm text-red-700">{formError}</p>}
-        <div className="flex justify-end gap-4">
+        <div className="flex flex-wrap justify-end gap-3">
           {isEditMode && onCancel && (
             <Button type="button" variant="secondary" onClick={onCancel}>
               Cancel
@@ -413,7 +414,7 @@ export default function CreateInvoice({ onSuccess, onCancel, invoiceId }: Create
             onChange={(e) => setNewClient({ ...newClient, phone: e.target.value })}
           />
           {clientError && <p role="alert" className="text-red-700">{clientError}</p>}
-          <div className="flex justify-end gap-4 pt-4">
+          <div className="flex flex-wrap justify-end gap-3 pt-4">
             <Button type="button" variant="secondary" onClick={() => setShowClientModal(false)}>
               Cancel
             </Button>
