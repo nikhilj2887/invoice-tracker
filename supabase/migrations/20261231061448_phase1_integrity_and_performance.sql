@@ -20,8 +20,59 @@ ALTER TABLE public.invoice_items
 ALTER TABLE public.invoices DROP CONSTRAINT invoices_client_id_fkey;
 ALTER TABLE public.invoices ADD CONSTRAINT invoices_client_id_fkey
   FOREIGN KEY (client_id) REFERENCES public.clients(id) ON DELETE RESTRICT;
-DROP POLICY IF EXISTS "Users can delete own clients" ON public.clients;
-REVOKE DELETE ON public.clients FROM anon, authenticated;
+-- Production preflight found manually managed client policies, including
+-- a permissive SELECT USING (true). Permissive policies combine with OR, so
+-- adding an owner policy alone would not close the access gap. Replace all
+-- client policies with the intended owner-only archive workflow. No rows change.
+ALTER TABLE public.clients ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.invoices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.invoice_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.company_settings ENABLE ROW LEVEL SECURITY;
+DO $$
+DECLARE p record;
+BEGIN
+  FOR p IN SELECT policyname FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'clients'
+  LOOP
+    EXECUTE format('DROP POLICY %I ON public.clients', p.policyname);
+  END LOOP;
+END;
+$$;
+REVOKE ALL ON public.clients FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE ON public.clients TO authenticated;
+CREATE POLICY clients_owner_select ON public.clients FOR SELECT TO authenticated
+  USING ((select auth.uid()) = user_id);
+CREATE POLICY clients_owner_insert ON public.clients FOR INSERT TO authenticated
+  WITH CHECK ((select auth.uid()) = user_id);
+CREATE POLICY clients_owner_update ON public.clients FOR UPDATE TO authenticated
+  USING ((select auth.uid()) = user_id)
+  WITH CHECK ((select auth.uid()) = user_id);
+
+-- Actual production did not have the historical number or currency constraint.
+-- Validate existing rows instead of repairing or renumbering them silently.
+ALTER TABLE public.invoices ALTER COLUMN invoice_number SET NOT NULL;
+ALTER TABLE public.invoices
+  DROP CONSTRAINT IF EXISTS invoices_currency_check,
+  ADD CONSTRAINT invoices_currency_check CHECK (currency IN (
+    'USD','EUR','INR','GBP','DKK','AED','AUD','CAD','SGD','JPY','CNY','SAR','QAR'
+  )),
+  ALTER COLUMN currency SET NOT NULL;
+-- A fresh historical schema already has a unique index. Reuse an equivalent
+-- valid non-partial one, otherwise enforce global uniqueness on the live schema.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_index i
+    JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attname = 'invoice_number'
+    WHERE i.indrelid = 'public.invoices'::regclass
+      AND i.indisunique AND i.indisvalid AND i.indisready
+      AND i.indpred IS NULL AND i.indexprs IS NULL
+      AND i.indnkeyatts = 1 AND i.indkey[0] = a.attnum
+  ) THEN
+    CREATE UNIQUE INDEX finance_invoice_number_unique ON public.invoices(invoice_number);
+  END IF;
+END;
+$$;
 
 CREATE INDEX IF NOT EXISTS idx_clients_owner_name ON public.clients(user_id, name, id);
 CREATE INDEX IF NOT EXISTS idx_clients_active_name ON public.clients(user_id, name) WHERE archived_at IS NULL;
