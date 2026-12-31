@@ -1,188 +1,80 @@
-import { supabase, Currency, InvoiceWithClient } from './supabase';
-import { isOverdue } from './invoiceUtils';
+import { supabase, type Currency } from './supabase';
+import { effectiveStatus, localDateKey } from './invoiceUtils';
+import { fromMinorUnits, toMinorUnits } from './money';
 
-export interface DashboardStats {
-  totalInvoices: number;
-  paidInvoices: number;
-  pendingInvoices: number;
-  overdueInvoices: number;
-  totalRevenue: number;
-  monthlyRevenue: number;
-  averageInvoiceValue: number;
+export interface InvoiceSummary {
+  id: string;
+  invoice_number: string;
+  client_id: string | null;
+  client: { id: string; name: string } | null;
+  invoice_date: string;
+  due_date: string;
+  created_at: string | null;
+  total: number;
+  currency: Currency;
+  status: 'Paid' | 'Pending' | 'Overdue';
+  recorded_payment_total?: number;
+  payment_legacy_paid?: boolean | null;
 }
 
-export interface MonthlyRevenue {
-  month: string;
-  revenue: number;
-}
-
-export interface StatusDistribution {
-  name: string;
-  value: number;
-  color: string;
-}
-
-export interface TopClient {
-  name: string;
-  revenue: number;
-}
-
-export async function getDashboardStats(currency: Currency = 'USD'): Promise<DashboardStats> {
-  const { data: invoices, error } = await supabase
-    .from('invoices')
-    .select('*');
-
-  if (error || !invoices) {
-    return {
-      totalInvoices: 0,
-      paidInvoices: 0,
-      pendingInvoices: 0,
-      overdueInvoices: 0,
-      totalRevenue: 0,
-      monthlyRevenue: 0,
-      averageInvoiceValue: 0,
-    };
+/** One narrow paginated read instead of five overlapping full-table reads.
+ * Explicit pages avoid the default API row limit hiding older invoices. */
+export async function loadDashboardInvoices(): Promise<InvoiceSummary[]> {
+  const invoices: InvoiceSummary[] = [];
+  for (let offset = 0; ; offset += 200) {
+    const { data, error } = await supabase.from('invoices')
+      .select('id, invoice_number, client_id, client:clients(id,name), invoice_date, due_date, created_at, total, currency, status, recorded_payment_total, payment_legacy_paid')
+      .order('created_at', { ascending: false, nullsFirst: false }).order('id', { ascending: false })
+      .range(offset, offset + 199);
+    if (error) throw error;
+    invoices.push(...(data as unknown as InvoiceSummary[]));
+    if (data.length < 200) break;
   }
-
-  const currentMonth = new Date().getMonth();
-  const currentYear = new Date().getFullYear();
-
-  const stats = invoices.reduce(
-    (acc, invoice) => {
-      acc.totalInvoices++;
-
-      if (invoice.status === 'Paid') {
-        acc.paidInvoices++;
-        if (invoice.currency === currency) {
-          acc.totalRevenue += Number(invoice.total);
-        }
-      } else if (isOverdue(invoice.due_date, invoice.status)) {
-        acc.overdueInvoices++;
-      } else {
-        acc.pendingInvoices++;
-      }
-
-      const invoiceDate = new Date(invoice.invoice_date);
-      if (
-        invoice.status === 'Paid' &&
-        invoice.currency === currency &&
-        invoiceDate.getMonth() === currentMonth &&
-        invoiceDate.getFullYear() === currentYear
-      ) {
-        acc.monthlyRevenue += Number(invoice.total);
-      }
-
-      return acc;
-    },
-    {
-      totalInvoices: 0,
-      paidInvoices: 0,
-      pendingInvoices: 0,
-      overdueInvoices: 0,
-      totalRevenue: 0,
-      monthlyRevenue: 0,
-      averageInvoiceValue: 0,
-    }
-  );
-
-  const paidInCurrency = invoices.filter(invoice => invoice.status === 'Paid' && invoice.currency === currency).length;
-  stats.averageInvoiceValue = paidInCurrency > 0 ? stats.totalRevenue / paidInCurrency : 0;
-
-  return stats;
+  return invoices;
 }
 
-export async function getMonthlyRevenue(currency: Currency = 'USD'): Promise<MonthlyRevenue[]> {
-  const { data: invoices, error } = await supabase
-    .from('invoices')
-    .select('*')
-    .eq('status', 'Paid')
-    .eq('currency', currency)
-    .order('invoice_date', { ascending: true });
+export function summarizeDashboard(invoices: InvoiceSummary[], currency: Currency, today = localDateKey()) {
+  const stats = { totalInvoices: invoices.length, paidInvoices: 0, pendingInvoices: 0,
+    overdueInvoices: 0, totalRevenue: 0, monthlyRevenue: 0, averageInvoiceValue: 0 };
+  let paidInCurrency = 0;
+  let total = 0n, currentMonthTotal = 0n;
+  const monthTotals = new Map<string, bigint>();
+  const clientTotals = new Map<string, { name: string; amount: bigint }>();
+  const currentMonth = today.slice(0, 7);
+  const [year, month] = currentMonth.split('-').map(Number);
+  // Six calendar months (including current month), not six arbitrary months.
+  for (let i = 5; i >= 0; i--) monthTotals.set(localDateKey(new Date(year, month - 1 - i, 1)).slice(0, 7), 0n);
 
-  if (error || !invoices) {
-    return [];
+  for (const invoice of invoices) {
+    const status = effectiveStatus(invoice.due_date, invoice.status, today);
+    if (status === 'Paid') stats.paidInvoices++;
+    else if (status === 'Overdue') stats.overdueInvoices++;
+    else stats.pendingInvoices++;
+    if (status !== 'Paid' || invoice.currency !== currency) continue;
+    const amount = toMinorUnits(invoice.total);
+    paidInCurrency++;
+    total += amount;
+    const monthKey = invoice.invoice_date.slice(0, 7);
+    if (monthKey === currentMonth) currentMonthTotal += amount;
+    if (monthTotals.has(monthKey)) monthTotals.set(monthKey, monthTotals.get(monthKey)! + amount);
+    const key = invoice.client_id ?? 'unknown';
+    const entry = clientTotals.get(key) ?? { name: invoice.client?.name ?? 'Unknown client', amount: 0n };
+    entry.amount += amount;
+    clientTotals.set(key, entry);
   }
-
-  const revenueByMonth: { [key: string]: number } = {};
-
-  invoices.forEach((invoice) => {
-    const date = new Date(invoice.invoice_date);
-    const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-
-    if (!revenueByMonth[monthKey]) {
-      revenueByMonth[monthKey] = 0;
-    }
-
-    revenueByMonth[monthKey] += Number(invoice.total);
-  });
-
-  const monthlyData = Object.entries(revenueByMonth)
-    .map(([month, revenue]) => ({
-      month,
-      revenue: Number(revenue.toFixed(2)),
-    }))
-    .slice(-6);
-
-  return monthlyData;
-}
-
-export async function getStatusDistribution(): Promise<StatusDistribution[]> {
-  const { data: invoices, error } = await supabase.from('invoices').select('*');
-
-  if (error || !invoices) {
-    return [];
-  }
-
-  const distribution = invoices.reduce(
-    (acc, invoice) => {
-      if (invoice.status === 'Paid') {
-        acc.paid++;
-      } else if (isOverdue(invoice.due_date, invoice.status)) {
-        acc.overdue++;
-      } else {
-        acc.pending++;
-      }
-      return acc;
-    },
-    { paid: 0, pending: 0, overdue: 0 }
-  );
-
-  return [
-    { name: 'Paid', value: distribution.paid, color: '#10b981' },
-    { name: 'Pending', value: distribution.pending, color: '#f59e0b' },
-    { name: 'Overdue', value: distribution.overdue, color: '#ef4444' },
-  ];
-}
-
-export async function getTopClients(limit: number = 5, currency: Currency = 'USD'): Promise<TopClient[]> {
-  const { data: invoices, error } = await supabase
-    .from('invoices')
-    .select('*, client:clients(*)')
-    .eq('status', 'Paid')
-    .eq('currency', currency);
-
-  if (error || !invoices) {
-    return [];
-  }
-
-  const clientRevenue: { [key: string]: { name: string; revenue: number } } = {};
-
-  (invoices as InvoiceWithClient[]).forEach((invoice) => {
-    const clientId = invoice.client_id;
-    const clientName = invoice.client?.name || 'Unknown';
-
-    if (!clientRevenue[clientId]) {
-      clientRevenue[clientId] = { name: clientName, revenue: 0 };
-    }
-
-    clientRevenue[clientId].revenue += Number(invoice.total);
-  });
-
-  return Object.values(clientRevenue)
-    .sort((a, b) => b.revenue - a.revenue)
-    .slice(0, limit)
-    .map((client) => ({
-      name: client.name,
-      revenue: Number(client.revenue.toFixed(2)),
-    }));
+  stats.totalRevenue = fromMinorUnits(total);
+  stats.monthlyRevenue = fromMinorUnits(currentMonthTotal);
+  stats.averageInvoiceValue = paidInCurrency ? fromMinorUnits((total * 2n + BigInt(paidInCurrency)) / (BigInt(paidInCurrency) * 2n)) : 0;
+  return {
+    stats,
+    monthlyRevenue: [...monthTotals].map(([month, revenue]) => ({ month, revenue: fromMinorUnits(revenue) })),
+    statusDistribution: [
+      { name: 'Paid', value: stats.paidInvoices, color: '#10b981' },
+      { name: 'Pending', value: stats.pendingInvoices, color: '#f59e0b' },
+      { name: 'Overdue', value: stats.overdueInvoices, color: '#ef4444' },
+    ],
+    topClients: [...clientTotals.values()].sort((a, b) => b.amount > a.amount ? 1 : b.amount < a.amount ? -1 : 0)
+      .slice(0, 5).map(({ name, amount }) => ({ name, revenue: fromMinorUnits(amount) })),
+    recentInvoices: invoices.slice(0, 5).map(i => ({ ...i, status: effectiveStatus(i.due_date, i.status, today) })),
+  };
 }

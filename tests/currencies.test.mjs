@@ -43,41 +43,33 @@ test('database migration retains all existing currency codes and adds DKK', () =
   assert.match(sql, /ADD CONSTRAINT invoices_currency_check/);
 });
 
-// Evaluate the actual analytics module with a minimal mock of the query builder.
-const mockSource = `
-const invoices = [
-  { currency: 'USD', status: 'Paid', total: 1000, invoice_date: '2026-12-01', client_id: 'a', client: {name:'USD client'} },
-  { currency: 'DKK', status: 'Paid', total: 11300, invoice_date: '2026-12-01', client_id: 'b', client: {name:'DKK client'} },
-  { currency: 'DKK', status: 'Paid', total: 11300, invoice_date: '2026-12-02', client_id: 'b', client: {name:'DKK client'} },
-  { currency: 'DKK', status: 'Pending', total: 22600, invoice_date: '2026-12-03', client_id: 'b', client: {name:'DKK client'} }
-];
-export const isOverdue = () => false;
-export const supabase = {
-  from() {
-    let rows = [...invoices];
-    const builder = {
-      select() { return builder; },
-      eq(field, value) { rows = rows.filter(row => row[field] === value); return builder; },
-      order(field) { rows.sort((a,b) => a[field].localeCompare(b[field])); return builder; },
-      then(resolve, reject) { return Promise.resolve({ data: rows, error: null }).then(resolve, reject); },
-    };
-    return builder;
-  }
-};
-`;
-const mockURL = asModule(mockSource);
-const analytics = await import(asModule(readFileSync(new URL('../src/lib/analytics.ts', import.meta.url), 'utf8')
-  .replace("from './supabase'", `from '${mockURL}'`)
-  .replace("from './invoiceUtils'", `from '${mockURL}'`)));
 
-test('paid revenue, monthly totals and client rankings are currency-specific', async () => {
-  const dkk = await analytics.getDashboardStats('DKK');
-  assert.equal(dkk.totalRevenue, 22600);
-  assert.equal(dkk.averageInvoiceValue, 11300);
-  assert.equal(dkk.totalInvoices, 4);
-  assert.equal(dkk.paidInvoices, 3);
-  assert.equal((await analytics.getDashboardStats('USD')).totalRevenue, 1000);
-  assert.deepEqual(await analytics.getMonthlyRevenue('DKK'), [{ month:'2026-12', revenue:22600 }]);
-  assert.deepEqual(await analytics.getTopClients(5, 'DKK'), [{ name:'DKK client', revenue:22600 }]);
-  assert.deepEqual(await analytics.getTopClients(5, 'USD'), [{ name:'USD client', revenue:1000 }]);
+// Evaluate the actual aggregator with a deliberately minimal query mock.
+const moneyURL = asModule(readFileSync(new URL('../src/lib/money.ts', import.meta.url), 'utf8'));
+const currencyURL = asModule(readFileSync(new URL('../src/lib/currencies.ts', import.meta.url), 'utf8'));
+const utilsURL = asModule(readFileSync(new URL('../src/lib/invoiceUtils.ts', import.meta.url), 'utf8')
+  .replaceAll("'./currencies'", JSON.stringify(currencyURL)).replaceAll("'./money'", JSON.stringify(moneyURL)));
+const mockURL = asModule('export const supabase = {};');
+const analytics = await import(asModule(readFileSync(new URL('../src/lib/analytics.ts', import.meta.url), 'utf8')
+  .replaceAll("'./supabase'", JSON.stringify(mockURL))
+  .replaceAll("'./invoiceUtils'", JSON.stringify(utilsURL))
+  .replaceAll("'./money'", JSON.stringify(moneyURL))));
+const invoices = [
+  { currency: 'USD', status: 'Paid', total: 1000, invoice_date: '2026-12-01', due_date: '2026-12-25', client_id: 'a', client: {name:'USD client'} },
+  { currency: 'DKK', status: 'Paid', total: 11300, invoice_date: '2026-12-01', due_date: '2026-12-25', client_id: 'b', client: {name:'DKK client'} },
+  { currency: 'DKK', status: 'Paid', total: 11300, invoice_date: '2026-12-02', due_date: '2026-12-25', client_id: 'b', client: {name:'DKK client'} },
+  { currency: 'DKK', status: 'Pending', total: 22600, invoice_date: '2026-12-03', due_date: '2027-01-02', client_id: 'b', client: {name:'DKK client'} }
+];
+
+test('paid invoice values, monthly totals and client rankings are currency-specific', () => {
+  const dkk = analytics.summarizeDashboard(invoices, 'DKK', '2026-12-31');
+  assert.equal(dkk.stats.totalRevenue, 22600);
+  assert.equal(dkk.stats.averageInvoiceValue, 11300);
+  assert.equal(dkk.stats.totalInvoices, 4);
+  assert.equal(dkk.stats.paidInvoices, 3);
+  assert.equal(analytics.summarizeDashboard(invoices, 'USD', '2026-12-31').stats.totalRevenue, 1000);
+  assert.equal(dkk.monthlyRevenue.length, 6);
+  assert.deepEqual(dkk.monthlyRevenue.at(-1), { month:'2026-12', revenue:22600 });
+  assert.deepEqual(dkk.topClients, [{ name:'DKK client', revenue:22600 }]);
+  assert.equal(dkk.stats.pendingInvoices, 1);
 });

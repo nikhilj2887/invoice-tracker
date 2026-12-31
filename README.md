@@ -1,16 +1,17 @@
-# Invoice Tracker
+# RapidNest Finance Tracker
 
-A complete, production-ready invoice tracking web application for solo business owners. Built with React, TypeScript, TailwindCSS, and Supabase.
+A single-owner invoice and finance tracking web application. The V2 feature branch is for review; production release requires the documented preflight. Built with React, TypeScript, TailwindCSS, and Supabase.
 
 ## Features
 
-- **Dashboard Analytics** - View key metrics including total invoices, revenue, pending payments, and overdue invoices
-- **Invoice Management** - Create, view, and manage professional invoices with automatic numbering
+- **Dashboard Analytics** - View currency-specific billed, marked-paid, outstanding and overdue totals; track actual INR bank credits by receipt date, and filter by period and client.
+- **Invoice Management** - Create, edit, duplicate and manage professional invoices with automatic numbering
 - **Client Management** - Store and manage client information
-- **PDF Generation** - Download beautifully designed, branded invoice PDFs
-- **Status Tracking** - Automatic detection of overdue invoices
+- **PDF Generation** - Directly download branded Modern or Classic invoice PDFs, or use browser printing
+- **Payment Realization** - Record full or partial receipts with exact manually entered INR credit, bank charges, deductions and effective net realization rate.
+- **Status Tracking** - Automatic detection of overdue invoices and remaining balances
 - **Search & Filter** - Easily find invoices by client name, invoice number, or status
-- **Revenue Analytics** - Track monthly revenue and top clients
+- **Billing Analytics** - View original-currency billing trends, aging, upcoming due invoices and top clients. Paid invoice values are not actual bank receipts.
 
 ## Tech Stack
 
@@ -18,7 +19,7 @@ A complete, production-ready invoice tracking web application for solo business 
 - **Styling**: TailwindCSS
 - **Database**: Supabase (PostgreSQL)
 - **Icons**: Lucide React
-- **PDF Generation**: Browser-based print functionality
+- **PDF Generation**: jsPDF / AutoTable plus browser-based print functionality
 
 ## Database Schema
 
@@ -56,7 +57,7 @@ A complete, production-ready invoice tracking web application for solo business 
 
 ### Prerequisites
 
-- Node.js 18+ and npm
+- Node.js 22.12+ (or Node.js 20.19+) and npm; Node 24 was used for Phase 1 validation
 - A Supabase account and project
 
 ### Installation
@@ -74,9 +75,9 @@ A complete, production-ready invoice tracking web application for solo business 
      VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
      ```
 
-4. The database schema is already created via Supabase migrations
+4. Apply repository migrations only to an isolated development/test project. See [Phase 1 release notes](docs/PHASE_1.md) for the required production preflight and backup/rollback process.
 
-5. (Optional) Load sample data:
+5. (Optional, isolated test project only) Load sample data:
    - Open your Supabase project dashboard
    - Go to SQL Editor
    - Copy and paste the contents of `sample-data.sql`
@@ -112,7 +113,7 @@ The default tax rate is 0%. To set a different default:
 
 To change the invoice number format:
 - Edit `src/lib/invoiceUtils.ts`
-- Modify the `generateInvoiceNumber()` function
+- Invoice numbering is allocated transactionally by the database INSERT trigger in the Phase 1 migration. Do not change historical numbers.
 - Current format: `INV-YYYY-001`
 
 ## Usage Guide
@@ -132,7 +133,7 @@ To change the invoice number format:
 1. Navigate to "Clients"
 2. Click "Add Client" to create a new client
 3. Click the edit icon to update client information
-4. Click the trash icon to delete a client (this will also delete their invoices)
+4. Archive a client to hide it from future billing without deleting any historical invoices. Archived clients can be restored.
 
 ### Viewing Invoice Details
 
@@ -140,15 +141,15 @@ To change the invoice number format:
 2. Click "View" on any invoice
 3. From the detail page you can:
    - Download the invoice as a PDF
-   - Mark the invoice as paid
+   - Record full or partial payments and exact bank credits, or mark an untracked invoice as paid (without recording cash)
+   - Duplicate the invoice into a new draft
    - View all line items and calculations
 
 ### Downloading PDFs
 
 1. Open any invoice detail page
-2. Click "Download PDF"
-3. A new window will open with the formatted invoice
-4. Use your browser's print dialog to save as PDF or print
+2. Choose Modern or Classic and click "Download PDF" for a direct PDF file
+3. Alternatively use "Print / Save PDF" to open the browser print view
 
 ## Deployment
 
@@ -188,12 +189,7 @@ Your application will be available at a Vercel URL (e.g., `your-app.vercel.app`)
 
 ## Security Notes
 
-This application is designed for **single-user use**. The database policies allow public access since there's only one user.
-
-For production use with multiple users, you should:
-1. Implement Supabase authentication
-2. Update Row Level Security policies to restrict access by user
-3. Add user ownership to all tables
+This is a single-user finance application with Supabase authentication and ownership-scoped Row Level Security. The initial historical migration allowed public access, but the subsequent authentication migration replaces those policies. Verify deployed policies before release. Do not expose service-role keys in the frontend. See [Phase 1 release notes](docs/PHASE_1.md) for migration and deployment gates.
 
 ## Project Structure
 
@@ -247,3 +243,19 @@ Built with modern web technologies:
 - TailwindCSS for beautiful, responsive design
 - Supabase for instant backend and database
 - Vite for lightning-fast development
+
+## Phase 1 validation
+
+Run `npm ci`, `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. The database tests use an embedded, seeded PostgreSQL engine (PGlite), never a live Supabase project. For the optional mock browser smoke test, install Chromium using `npx playwright install chromium` and run `npm run test:browser`. See [Phase 1 notes](docs/PHASE_1.md).
+
+## Phase 2 — Responsive workspace and dashboard
+
+See [Phase 2 notes](docs/PHASE_2.md) for financial definitions, responsive navigation, test results and deferred payment/expense functionality. Run both `npm run test:browser` and `npm run test:browser:phase2` after installing Chromium. No database migration was added in Phase 2; the Phase 1 release gate still applies.
+
+## Combined original Phases 3 & 4 — Smart invoicing and payment realization
+
+See [implementation and release notes](docs/PHASE_34.md) for receipt semantics, backward-compatible migration, safeguards, known limitations and UAT requirements. Run all three browser smoke suites, including `npm run test:browser:phase34`; first install Chromium. Apply migrations only to isolated environments until explicit release approval. The new frontend requires the Phase 1 and Phase 3/4 migrations; no estimated FX or cash backfill. Expense and bank account tracking are implemented in the combined original Phases 5 & 6 below.
+
+## Combined original Phases 5 & 6 — Expenses and company cashbook
+
+See [implementation and release notes](docs/PHASE_56.md). Record actual INR expense payments, private supporting receipts, bank/cash opening balances, manual non-invoice flows, transfers, invoice receipt allocations and statement balance checkpoints. Company-wide cash flow is actual receipts plus other business income less expenses (not accounting profit). No live bank connection or automated import. Run all four smoke suites including `npm run test:browser:phase56`. Apply the additive schema only to an isolated test environment until approved.

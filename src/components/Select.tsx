@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
   label?: string;
@@ -6,16 +6,21 @@ interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
   options: Array<{ value: string; label: string }>;
 }
 
-export default function Select({ label, error, options, className = '', ...props }: SelectProps) {
+export default function Select({ label, error, options, className = '', id, ...props }: SelectProps) {
+  const generatedId = useId();
+  const controlId = id ?? generatedId;
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col min-w-0">
       {label && (
-        <label className="block text-sm font-medium text-gray-700 mb-1">
+        <label htmlFor={controlId} className="block text-sm font-medium text-gray-700 mb-1">
           {label}
         </label>
       )}
       <select
-        className={`px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none ${
+        id={controlId}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? controlId + "-error" : undefined}
+        className={`min-w-0 w-full min-h-[40px] px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-600 focus:border-transparent outline-none disabled:bg-slate-50 ${
           error ? 'border-red-500' : ''
         } ${className}`}
         {...props}
@@ -26,7 +31,7 @@ export default function Select({ label, error, options, className = '', ...props
           </option>
         ))}
       </select>
-      {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+      {error && <p id={controlId + "-error"} className="mt-1 text-sm text-red-600">{error}</p>}
     </div>
   );
 }

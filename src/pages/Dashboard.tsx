@@ -1,230 +1,169 @@
-import { useEffect, useState } from 'react';
-import { FileText, DollarSign, Clock, AlertCircle, TrendingUp } from 'lucide-react';
-import StatsCard from '../components/StatsCard';
-import { formatCurrency, formatDateShort } from '../lib/invoiceUtils';
-import { supabase, Currency, InvoiceWithClient } from '../lib/supabase';
-import { currencyOptions } from '../lib/currencies';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ArrowRight, CalendarClock, CheckCircle2, CircleDollarSign, FileText, RefreshCw, Plus, AlertCircle, Wallet, ChevronRight } from 'lucide-react';
+import { loadDashboardInvoices, type InvoiceSummary } from '../lib/analytics';
+import { ALL_CLIENTS, currencyBreakdown, dashboardClients, dashboardMetrics, filterDashboard, periodRange, type Period } from '../lib/dashboardMetrics';
+import { currencyOptions, formatCurrency, type Currency } from '../lib/currencies';
+import { localDateKey } from '../lib/invoiceUtils';
+import { errorMessage } from '../lib/errors';
+import Button from '../components/Button';
 import Select from '../components/Select';
-import {
-  getDashboardStats,
-  getMonthlyRevenue,
-  getStatusDistribution,
-  getTopClients,
-  DashboardStats,
-  MonthlyRevenue,
-  StatusDistribution,
-  TopClient,
-} from '../lib/analytics';
+import Input from '../components/Input';
+import StatusBadge from '../components/StatusBadge';
+import CollectionsPanel from '../components/CollectionsPanel';
+import CompanyCashPanel from '../components/CompanyCashPanel';
+import { useCashbook } from '../lib/cashbook';
+import { loadReceiptSummaries, type ReceiptSummary } from '../lib/payments';
+import { fromMinorUnits, toMinorUnits } from '../lib/money';
 
-export default function Dashboard() {
-  const [revenueCurrency, setRevenueCurrency] = useState<Currency>('USD');
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [monthlyRevenue, setMonthlyRevenue] = useState<MonthlyRevenue[]>([]);
-  const [statusDistribution, setStatusDistribution] = useState<StatusDistribution[]>([]);
-  const [topClients, setTopClients] = useState<TopClient[]>([]);
-  const [recentInvoices, setRecentInvoices] = useState<InvoiceWithClient[]>([]);
+interface DashboardProps {
+  onViewInvoice: (id: string) => void;
+  onViewAll: () => void;
+  onCreateInvoice: () => void;
+  onExpenses: () => void;
+  onBank: () => void;
+}
+const periods = [
+  { value: 'month', label: 'This month' }, { value: 'quarter', label: 'This quarter' },
+  { value: 'fy', label: 'Financial year (Apr–Mar)' }, { value: 'all', label: 'All time' },
+  { value: 'custom', label: 'Custom range' },
+];
+const dateLabel = (s: string) => new Date(s + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+const plural = (n: number, word = 'invoice') => `${n} ${word}${n === 1 ? '' : 's'}`;
+function Panel({ title, description, children, action }: { title: string; description?: string; children: ReactNode; action?: ReactNode }) {
+  return <section className="dashboard-panel"><div className="panel-heading"><div><h2>{title}</h2>{description && <p>{description}</p>}</div>{action}</div>{children}</section>;
+}
+function Empty({ children }: { children: ReactNode }) { return <p className="empty-state">{children}</p>; }
+
+export default function Dashboard({ onViewInvoice, onViewAll, onCreateInvoice, onExpenses, onBank }: DashboardProps) {
+  const [invoices, setInvoices] = useState<InvoiceSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [revision, setRevision] = useState(0);
+  const [receipts,setReceipts] = useState<ReceiptSummary[]>([]);
+  const [receiptLoading,setReceiptLoading] = useState(true);
+  const [receiptError,setReceiptError] = useState('');
+  const [receiptRevision,setReceiptRevision] = useState(0);
+  const cashbook=useCashbook(revision);
+  const [currencyChoice, setCurrencyChoice] = useState<Currency | null>(null);
+  const [period, setPeriod] = useState<Period>('month');
+  const [client, setClient] = useState(ALL_CLIENTS);
+  const [custom, setCustom] = useState({ start: localDateKey().slice(0, 7) + '-01', end: localDateKey() });
+  const today = localDateKey();
 
   useEffect(() => {
-    loadDashboardData(revenueCurrency);
-  }, [revenueCurrency]);
+    let alive = true;
+    setLoading(true); setError('');
+    loadDashboardInvoices().then(rows => { if (alive) setInvoices(rows); })
+      .catch(e => { if (alive) setError(errorMessage(e, 'Unable to load dashboard.')); })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [revision]);
 
-  async function loadDashboardData(currency: Currency) {
-    setLoading(true);
-    try {
-      const [statsData, monthlyData, distributionData, clientsData, invoicesData] = await Promise.all([
-        getDashboardStats(currency),
-        getMonthlyRevenue(currency),
-        getStatusDistribution(),
-        getTopClients(5, currency),
-        supabase
-          .from('invoices')
-          .select('*, client:clients(*)')
-          .order('created_at', { ascending: false })
-          .limit(5),
-      ]);
 
-      setStats(statsData);
-      setMonthlyRevenue(monthlyData);
-      setStatusDistribution(distributionData);
-      setTopClients(clientsData);
-      if (invoicesData.data) {
-        setRecentInvoices(invoicesData.data as InvoiceWithClient[]);
-      }
-    } catch (error) {
-      console.error('Error loading dashboard:', error);
-    } finally {
-      setLoading(false);
-    }
+  useEffect(()=>{
+    let alive=true;setReceiptLoading(true);setReceiptError('');
+    loadReceiptSummaries().then(rows=>{if(alive)setReceipts(rows);})
+      .catch(()=>{if(alive)setReceiptError('Actual collections unavailable. Verify the payment migration and connection in UAT.');})
+      .finally(()=>{if(alive)setReceiptLoading(false);});
+    return ()=>{alive=false;};
+  },[revision,receiptRevision]);
+
+  const range = periodRange(period, today, custom);
+  const clientOptions = useMemo(() => dashboardClients(invoices), [invoices]);
+  const activeClient = client === ALL_CLIENTS || clientOptions.some(c => c.value === client) ? client : ALL_CLIENTS;
+  const filtered = range ? filterDashboard(invoices, range, activeClient) : [];
+  const availableCurrencies = [...new Set(invoices.map(i => i.currency))].sort();
+  const currency = currencyChoice ?? (availableCurrencies.includes('INR') ? 'INR' : availableCurrencies[0] ?? 'INR');
+  const breakdown = currencyBreakdown(filtered, today);
+  const metrics = range ? dashboardMetrics(filtered, currency, range, today) : null;
+  const maximum = (metrics?.trend.rows ?? []).reduce((max, r) => Math.max(max, Math.abs(r.billed), Math.abs(r.paid)), 1);
+  const signed = metrics?.trend.rows.some(r => r.billed < 0 || r.paid < 0) ?? false;
+  const fmt = (n: number) => formatCurrency(n, currency);
+  const refresh = () => setRevision(r => r + 1);
+  function reset() { setPeriod('month'); setClient(ALL_CLIENTS); setCurrencyChoice(null); }
+
+  function invoiceRows(rows: InvoiceSummary[], due = false) {
+    return rows.length ? <div className="dashboard-invoice-rows">{rows.map(i => <button className="dashboard-invoice-row" key={i.id} onClick={() => onViewInvoice(i.id)} aria-label={`View invoice ${i.invoice_number}`}>
+      <span className="invoice-row-icon"><FileText size={18} aria-hidden="true" /></span>
+      <span className="invoice-row-description"><strong>{i.invoice_number}</strong><small>{i.client?.name ?? 'Unknown client'} · {dateLabel(due ? i.due_date : i.invoice_date)}</small></span>
+      <span className="invoice-row-end"><strong>{fmt(due ? fromMinorUnits(toMinorUnits(i.total)-toMinorUnits(i.recorded_payment_total??0)) : i.total)}</strong><StatusBadge status={i.status} /></span><ChevronRight size={16} className="row-chevron" aria-hidden="true" />
+    </button>)}</div> : <Empty>{due ? 'No unpaid invoices due in the next 30 days within this selection.' : 'No matching invoices yet.'}</Empty>;
   }
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-gray-500">Loading dashboard...</div>
-      </div>
-    );
-  }
-
-  if (!stats) return null;
-
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
-          <p className="text-gray-600 mt-1">Overview of your invoice activity</p>
-        </div>
-        <Select
-          label="Revenue currency"
-          aria-label="Revenue currency"
-          value={revenueCurrency}
-          onChange={event => setRevenueCurrency(event.target.value as Currency)}
-          options={currencyOptions}
-        />
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
-        <StatsCard
-          title="Total Invoices"
-          value={stats.totalInvoices}
-          icon={FileText}
-          iconColor="text-blue-600"
-          iconBgColor="bg-blue-100"
-        />
-        <StatsCard
-          title="Paid Invoices"
-          value={stats.paidInvoices}
-          icon={DollarSign}
-          iconColor="text-green-600"
-          iconBgColor="bg-green-100"
-        />
-        <StatsCard
-          title="Pending Invoices"
-          value={stats.pendingInvoices}
-          icon={Clock}
-          iconColor="text-yellow-600"
-          iconBgColor="bg-yellow-100"
-        />
-        <StatsCard
-          title="Overdue Invoices"
-          value={stats.overdueInvoices}
-          icon={AlertCircle}
-          iconColor="text-red-600"
-          iconBgColor="bg-red-100"
-        />
-        <StatsCard
-          title={`Total Revenue (${revenueCurrency})`}
-          value={formatCurrency(stats.totalRevenue, revenueCurrency)}
-          icon={TrendingUp}
-          iconColor="text-emerald-600"
-          iconBgColor="bg-emerald-100"
-        />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-lg shadow p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Monthly Revenue ({revenueCurrency}, Last 6 Months)</h2>
-          <div className="space-y-3">
-            {monthlyRevenue.length > 0 ? (
-              monthlyRevenue.map((item) => (
-                <div key={item.month} className="flex items-center justify-between">
-                  <span className="text-sm text-gray-600">{item.month}</span>
-                  <span className="text-sm font-medium text-gray-900">{formatCurrency(item.revenue, revenueCurrency)}</span>
-                </div>
-              ))
-            ) : (
-              <p className="text-gray-500 text-sm">No revenue data available</p>
-            )}
-          </div>
-        </div>
-
-        <div className="bg-white rounded-lg shadow p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Invoice Status Distribution</h2>
-          <div className="space-y-3">
-            {statusDistribution.map((item) => (
-              <div key={item.name} className="flex items-center justify-between">
-                <div className="flex items-center">
-                  <div className="w-3 h-3 rounded-full mr-2" style={{ backgroundColor: item.color }}></div>
-                  <span className="text-sm text-gray-600">{item.name}</span>
-                </div>
-                <span className="text-sm font-medium text-gray-900">{item.value}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <div className="bg-white rounded-lg shadow p-6">
-        <h2 className="text-lg font-semibold text-gray-900 mb-4">Top Clients by Revenue ({revenueCurrency})</h2>
-        <div className="space-y-3">
-          {topClients.length > 0 ? (
-            topClients.map((client, index) => (
-              <div key={index} className="flex items-center justify-between">
-                <div className="flex items-center">
-                  <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center mr-3">
-                    <span className="text-sm font-medium text-blue-600">{index + 1}</span>
-                  </div>
-                  <span className="text-sm text-gray-900">{client.name}</span>
-                </div>
-                <span className="text-sm font-medium text-gray-900">{formatCurrency(client.revenue, revenueCurrency)}</span>
-              </div>
-            ))
-          ) : (
-            <p className="text-gray-500 text-sm">No client data available</p>
-          )}
-        </div>
-      </div>
-
-      <div className="bg-white rounded-lg shadow overflow-hidden">
-        <div className="p-6">
-          <h2 className="text-lg font-semibold text-gray-900">Recent Invoices</h2>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-gray-50 border-y border-gray-200">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Invoice #</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Client</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Amount</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200">
-              {recentInvoices.length > 0 ? (
-                recentInvoices.map((invoice) => (
-                  <tr key={invoice.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 text-sm font-medium text-gray-900">{invoice.invoice_number}</td>
-                    <td className="px-6 py-4 text-sm text-gray-900">{invoice.client?.name || 'N/A'}</td>
-                    <td className="px-6 py-4 text-sm text-gray-600">{formatDateShort(invoice.invoice_date)}</td>
-                    <td className="px-6 py-4 text-sm text-gray-900">{formatCurrency(invoice.total, invoice.currency, 0)}</td>
-                    <td className="px-6 py-4 text-sm">
-                      <span
-                        className={`px-2 py-1 rounded-full text-xs font-medium ${
-                          invoice.status === 'Paid'
-                            ? 'bg-green-100 text-green-800'
-                            : invoice.status === 'Overdue'
-                            ? 'bg-red-100 text-red-800'
-                            : 'bg-yellow-100 text-yellow-800'
-                        }`}
-                      >
-                        {invoice.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={5} className="px-6 py-8 text-center text-gray-500">
-                    No invoices found
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+  return <div className="dashboard">
+    <div className="page-heading"><div><h1>Dashboard</h1><p>Monitor billing, invoice status and upcoming payments.</p></div>
+      <div className="page-actions"><Button variant="secondary" onClick={refresh} disabled={loading}><RefreshCw size={16} /> Refresh</Button><Button onClick={onCreateInvoice}><Plus size={18} /> New invoice</Button></div>
     </div>
-  );
+    <div className="dashboard-filters">
+      <Select label="Period" value={period} options={periods} onChange={e => setPeriod(e.target.value as Period)} />
+      <Select label="Currency" value={currency} options={currencyOptions} onChange={e => setCurrencyChoice(e.target.value as Currency)} />
+      <Select label="Client" value={activeClient} options={[{ value: ALL_CLIENTS, label: 'All clients' }, ...clientOptions]} onChange={e => setClient(e.target.value)} />
+      <Button variant="secondary" onClick={reset}>Reset filters</Button>
+      {period === 'custom' && <div className="custom-date-fields"><Input label="From date" type="date" value={custom.start} onChange={e => setCustom(v => ({ ...v, start: e.target.value }))} /><Input label="To date" type="date" value={custom.end} onChange={e => setCustom(v => ({ ...v, end: e.target.value }))} /></div>}
+    </div>
+    {loading ? <div className="dashboard-panel loading-message" role="status">Loading dashboard…</div> : error ? <div className="dashboard-panel" role="alert"><p className="text-red-700 mb-4">{error}</p><Button onClick={refresh}>Retry</Button></div> : !range || !metrics ? <div className="dashboard-panel text-red-700" role="alert">Enter a valid date range. The end date must be on or after the start date.</div> : <>
+      <CollectionsPanel receipts={receipts} invoices={invoices} range={range} client={activeClient} loading={receiptLoading} error={receiptError} onRetry={()=>setReceiptRevision(r=>r+1)} onViewInvoice={onViewInvoice}/>
+      <CompanyCashPanel data={cashbook.data} receipts={receipts} range={range} loading={cashbook.loading||receiptLoading} error={cashbook.error||receiptError} onRetry={()=>{cashbook.refresh();setReceiptRevision(r=>r+1);}} onExpenses={onExpenses} onBank={onBank}/>
+      <div className="dashboard-scope"><span><CalendarClock size={17} aria-hidden="true" /> {range.start ? `${dateLabel(range.start)} – ${dateLabel(range.end)}` : 'All invoice dates'} · {currency}</span><span>{plural(metrics.count)} · {activeClient === ALL_CLIENTS ? 'All clients' : clientOptions.find(c => c.value === activeClient)?.label}</span></div>
+      <div className="kpi-grid">
+        {[
+          { title: 'Total invoiced', value: metrics.billed, note: plural(metrics.count), icon: FileText, tone: 'blue' },
+          { title: 'Marked paid', value: metrics.paid, note: plural(metrics.paidCount, 'paid invoice'), icon: CheckCircle2, tone: 'green' },
+          { title: 'Outstanding', value: metrics.outstanding, note: plural(metrics.pendingCount + metrics.overdueCount, 'unpaid invoice'), icon: Wallet, tone: 'amber' },
+          { title: 'Overdue', value: metrics.overdue, note: plural(metrics.overdueCount, 'overdue invoice'), icon: AlertCircle, tone: 'red' },
+        ].map(({ title, value, note, icon: Icon, tone }) => <section className="kpi-card" key={title} aria-label={title}><div className="kpi-top"><span>{title}</span><span className={`kpi-icon ${tone}`}><Icon size={20} aria-hidden="true" /></span></div><strong className="kpi-value">{fmt(value)}</strong><span className="kpi-note">{note}</span></section>)}
+      </div>
+      <div className="data-note"><CircleDollarSign size={18} aria-hidden="true" /><p>Invoice metrics below use original currency and invoice date. Marked paid is invoice status, not actual bank receipts. Outstanding excludes recorded partial settlements and includes overdue. Actual INR collections above use receipt date.</p></div>
+      <div className="dashboard-grid main-charts">
+        <Panel title="Billing trend" description={`${currency} · grouped by ${metrics.trend.grouping}`}>
+          {!metrics.count ? <Empty>No invoices match this selection.</Empty> : <>
+            <div className="chart-legend"><span><i className="billed-color" /> Invoiced</span><span><i className="paid-color" /> Marked paid</span></div>
+            <div className="trend-visual">
+              <div className="trend-axis" aria-hidden="true">
+                <span>{new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 }).format(maximum)}</span>
+                <span>{signed ? '0' : new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 }).format(maximum / 2)}</span>
+                <span>{signed ? new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 }).format(-maximum) : '0'}</span>
+              </div>
+              <div className="trend-scroll">
+              <div className="trend-chart" style={{ gridTemplateColumns: `repeat(${metrics.trend.rows.length}, minmax(48px, 1fr))` }}>
+                {metrics.trend.rows.map(row => {
+                  return <div className="trend-column" key={row.label}>
+                    <div className={`bar-plot ${signed ? 'signed' : ''}`} aria-hidden="true">
+                      {([['billed', row.billed], ['paid', row.paid]] as const).map(([key, amount]) => <div className="bar-slot" key={key} title={`${key === "billed" ? "Invoiced" : "Marked paid"}: ${fmt(amount)}`}><i className={`${key}-color ${amount < 0 ? 'negative' : ''}`} style={{ height: `${Math.abs(amount) / maximum * (signed ? 50 : 100)}%` }} /></div>)}
+                    </div>
+                    <span className="trend-label">{row.label}</span>
+                  </div>;
+                })}
+              </div>
+              </div>
+            </div>
+            <details className="chart-values"><summary>View exact chart values</summary><div className="table-scroll"><table className="finance-table"><thead><tr><th>Period</th><th>Invoiced</th><th>Marked paid</th></tr></thead><tbody>{metrics.trend.rows.map(row => <tr key={row.label}><td>{row.label}</td><td>{fmt(row.billed)}</td><td>{fmt(row.paid)}</td></tr>)}</tbody></table></div></details>
+          </>}
+        </Panel>
+        <Panel title="Invoice status" description="Number of invoices in selection">
+          <div className="status-total"><strong>{metrics.count}</strong><span>Total invoices</span></div>
+          {metrics.count > 0 && <div className="status-track" aria-hidden="true">{[['paid', metrics.paidCount], ['pending', metrics.pendingCount], ['overdue', metrics.overdueCount]].map(([status, count]) => <i key={status} className={`status-${status}`} style={{ width: `${Number(count) / metrics.count * 100}%` }} />)}</div>}
+          <div className="status-legend">{([{ label: 'Paid', n: metrics.paidCount, value: metrics.paid }, { label: 'Pending', n: metrics.pendingCount, value: metrics.pending }, { label: 'Overdue', n: metrics.overdueCount, value: metrics.overdue }] as const).map(s => <div className="status-line" key={s.label}><StatusBadge status={s.label} /><strong>{s.n}</strong><span>{fmt(s.value)}</span></div>)}</div>
+        </Panel>
+      </div>
+      <Panel title="Currency breakdown" description="All original currencies · selected period and client">
+        {breakdown.length ? <div className="table-scroll"><table className="finance-table"><thead><tr><th>Currency</th><th>Invoices</th><th>Invoiced</th><th>Marked paid</th><th>Recorded settlement</th><th>Outstanding</th><th>Overdue</th></tr></thead><tbody>{breakdown.map(row => <tr key={row.currency} className={row.currency === currency ? 'selected-currency' : ''}><td><button className="currency-link" aria-label={`Show ${row.currency} dashboard`} aria-pressed={row.currency === currency} onClick={() => setCurrencyChoice(row.currency)}>{row.currency} <ArrowRight size={14} /></button></td><td>{row.count}</td>{([row.billed, row.paid, row.applied, row.outstanding, row.overdue]).map((v, index) => <td key={index}>{formatCurrency(v, row.currency)}</td>)}</tr>)}</tbody></table></div> : <Empty>No currency totals for this period and client.</Empty>}
+      </Panel>
+      <Panel title="Client billing summary" description={`Invoice-date selection · ${currency}`}>
+        {metrics.clientSummary.length ? <div className="table-scroll"><table className="finance-table"><thead><tr><th>Client</th><th>Invoiced</th><th>Marked paid</th><th>Recorded settlement</th><th>Outstanding</th></tr></thead><tbody>{metrics.clientSummary.map(c=><tr key={c.id}><td className="whitespace-normal">{c.name}</td>{[c.billed,c.paid,c.applied,c.outstanding].map((n,index)=><td key={index}>{fmt(n)}</td>)}</tr>)}</tbody></table></div>:<Empty>No matching client billing data.</Empty>}
+      </Panel>
+      <div className="dashboard-grid">
+        <Panel title="Receivables aging" description="Unpaid invoices · days past due as of today">
+          <div className="aging-list">{metrics.aging.map(b => <div className="aging-row" key={b.label}><div><strong>{b.label}</strong><small>{plural(b.count)}</small></div><div className="aging-track"><i style={{ width: `${Math.abs(b.amount) / Math.max(1, ...metrics.aging.map(x => Math.abs(x.amount))) * 100}%` }} /></div><strong>{fmt(b.amount)}</strong></div>)}</div>
+        </Panel>
+        <Panel title="Top clients" description="Top 5 by marked paid invoice value">
+          {metrics.topClients.length ? <div className="client-ranking">{metrics.topClients.map(c => <div className="ranking-row" key={c.id}><div><strong>{c.name}</strong><span>{fmt(c.paid)}</span></div><div className="ranking-track"><i style={{ width: `${Math.abs(c.paid) / Math.max(1, ...metrics.topClients.map(x => Math.abs(x.paid))) * 100}%` }} /></div></div>)}</div> : <Empty>No marked paid invoices for this selection.</Empty>}
+        </Panel>
+      </div>
+      <div className="dashboard-grid">
+        <Panel title="Recent invoices" description="Most recently created · within selection" action={<button className="text-link" onClick={onViewAll}>All invoices <ArrowRight size={15} /></button>}>{invoiceRows(metrics.recent)}</Panel>
+        <Panel title="Upcoming due" description={`Next 30 days · ${plural(metrics.upcomingCount)}${metrics.upcomingCount > 5 ? ' (first 5)' : ''}`}>{invoiceRows(metrics.upcoming, true)}</Panel>
+      </div>
+    </>}
+  </div>;
 }
