@@ -1,3 +1,5 @@
+import { validateBrand } from '../lib/brandAssets';
+import PrivateBrandImage from '../components/PrivateBrandImage';
 import React, { useEffect, useState } from 'react';
 import { Building2, Upload, Save } from 'lucide-react';
 import { supabase, CompanySettings } from '../lib/supabase';
@@ -116,24 +118,20 @@ export default function CompanySettingsPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      const fileExt = file.name.split('.').pop();
+      const fileExt = await validateBrand(file);
       const fileName = `${user.id}-${Date.now()}.${fileExt}`;
       const filePath = `logos/${fileName}`;
 
       const { error: uploadError } = await supabase.storage
         .from('company-assets')
-        .upload(filePath, file, { upsert: true });
+        .upload(filePath, file, { upsert: false });
 
       if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('company-assets')
-        .getPublicUrl(filePath);
 
       const { error: updateError } = await supabase
         .from('company_settings')
         .update({
-          logo_url: publicUrl,
+          logo_url: filePath,
           updated_at: new Date().toISOString(),
         })
         .eq('user_id', user.id);
@@ -170,24 +168,20 @@ export default function CompanySettingsPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      const fileExt = file.name.split('.').pop();
+      const fileExt = await validateBrand(file);
       const fileName = `${user.id}-signature-${Date.now()}.${fileExt}`;
       const filePath = `signatures/${fileName}`;
 
       const { error: uploadError } = await supabase.storage
         .from('company-assets')
-        .upload(filePath, file, { upsert: true });
+        .upload(filePath, file, { upsert: false });
 
       if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('company-assets')
-        .getPublicUrl(filePath);
 
       const { error: updateError } = await supabase
         .from('company_settings')
         .update({
-          signature_url: publicUrl,
+          signature_url: filePath,
           updated_at: new Date().toISOString(),
         })
         .eq('user_id', user.id);
@@ -277,8 +271,8 @@ export default function CompanySettingsPage() {
 
             {settings?.logo_url && (
               <div className="border rounded-lg p-4 bg-gray-50">
-                <img
-                  src={settings.logo_url}
+                <PrivateBrandImage
+                  reference={settings.logo_url}
                   alt="Company Logo"
                   className="max-h-32 mx-auto object-contain"
                 />
@@ -290,7 +284,7 @@ export default function CompanySettingsPage() {
                 <span className="sr-only">Choose logo file</span>
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/png,image/jpeg,image/webp"
                   onChange={handleLogoUpload}
                   disabled={uploading}
                   className="block w-full text-sm text-gray-500
@@ -325,8 +319,8 @@ export default function CompanySettingsPage() {
 
             {settings?.signature_url && (
               <div className="border rounded-lg p-4 bg-gray-50">
-                <img
-                  src={settings.signature_url}
+                <PrivateBrandImage
+                  reference={settings.signature_url}
                   alt="Signature"
                   className="max-h-24 mx-auto object-contain"
                 />
@@ -338,7 +332,7 @@ export default function CompanySettingsPage() {
                 <span className="sr-only">Choose signature file</span>
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/png,image/jpeg,image/webp"
                   onChange={handleSignatureUpload}
                   disabled={uploadingSignature}
                   className="block w-full text-sm text-gray-500

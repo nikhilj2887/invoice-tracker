@@ -9,6 +9,7 @@ export function escapeHtml(value: unknown): string {
 
 export function safeImageUrl(value: string | null | undefined): string {
   if (!value) return '';
+  if (/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(value)&&value.length<3000000) return value;
   try {
     const url = new URL(value);
     if (url.username || url.password) return '';
@@ -36,7 +37,7 @@ export function buildInvoiceHtml(invoice: InvoiceWithDetails, companySettings: C
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http://localhost:* http://127.0.0.1:*; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https: http://localhost:* http://127.0.0.1:*; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Invoice-${escapeHtml(invoice.invoice_number)}</title>
   <style>
@@ -555,12 +556,17 @@ export function generateInvoicePDF(invoice: InvoiceWithDetails, companySettings:
   }
   // Do not give the new document a reference back to the billing application.
   printWindow.opener = null;
-  printWindow.document.open();
-  printWindow.document.write(buildInvoiceHtml(invoice, companySettings));
-  printWindow.document.close();
-  const images = Array.from(printWindow.document.images);
-  const ready = Promise.all(images.map(img => img.decode().catch(() => undefined)));
-  void Promise.race([ready, new Promise(resolve => setTimeout(resolve, 2500))]).then(() => {
-    if (!printWindow.closed) { printWindow.focus(); printWindow.print(); }
-  });
+  printWindow.document.body.textContent='Loading private invoice assets…';
+  void (async()=>{
+    try{
+      const {brandDataUrl}=await import('./brandAssets');
+      const [logo_url,signature_url]=await Promise.all([brandDataUrl(companySettings.logo_url),brandDataUrl(companySettings.signature_url)]);
+      if(printWindow.closed)return;
+      printWindow.document.open();
+      printWindow.document.write(buildInvoiceHtml(invoice,{...companySettings,logo_url,signature_url}));
+      printWindow.document.close();
+      await Promise.all(Array.from(printWindow.document.images).map(img=>img.decode()));
+      if(!printWindow.closed){printWindow.focus();printWindow.print();}
+    }catch{if(!printWindow.closed)printWindow.document.body.textContent='Unable to load private company assets. Check Company Settings and try again.';}
+  })();
 }

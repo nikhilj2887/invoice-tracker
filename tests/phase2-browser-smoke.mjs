@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 const port = 4179, base = 'http://127.0.0.1:' + port, api = 'http://127.0.0.1:54321';
 const uid = '00000000-0000-0000-0000-000000000001';
 const user = { id: uid, aud:'authenticated',role:'authenticated',email:'test@example.invalid',app_metadata:{},user_metadata:{},created_at:'2026-01-01T00:00:00Z' };
-const token = [JSON.stringify({alg:'HS256',typ:'JWT'}),JSON.stringify({sub:uid,exp:Math.floor(Date.now()/1000)+86400*365,role:'authenticated'}),'test'].map(x=>Buffer.from(x).toString('base64url')).join('.');
+const token = [JSON.stringify({alg:'HS256',typ:'JWT'}),JSON.stringify({sub:uid,exp:Math.floor(Date.now()/1000)+86400*365,role:'authenticated',aal:'aal2'}),'test'].map(x=>Buffer.from(x).toString('base64url')).join('.');
 const session = {access_token:token,refresh_token:'fake-refresh',expires_at:Math.floor(Date.now()/1000)+86400*365,expires_in:86400*365,token_type:'bearer',user};
 const clients = ['Datentio Test','India Test'].map((name,i)=>({id:'client-'+i,user_id:uid,name,email:'test@example.invalid',address:'Test address',phone:null,archived_at:null}));
 const setting={id:'settings',user_id:uid,company_name:'RapidNest Test',company_address:'Test address',company_email:'test@example.invalid',company_phone:'',logo_url:null,signature_url:null};
@@ -29,7 +29,9 @@ try {
     const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,PATCH,OPTIONS','content-type':'application/json'};
     const fulfill=(data,status=200)=>route.fulfill({status,headers,body:JSON.stringify(data)});
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
-    if(url.pathname==='/auth/v1/user')return fulfill(user);
+
+  if(url.pathname==='/rest/v1/rpc/finance_access_status')return fulfill({approved:true,require_mfa:true});
+  if(url.pathname==='/auth/v1/user')return fulfill(user);
     if(url.pathname==='/rest/v1/company_settings')return fulfill(req.headers().accept?.includes('object')?setting:[setting]);
     if(url.pathname==='/rest/v1/clients')return fulfill(clients);
     if(url.pathname==='/rest/v1/rpc/list_invoice_page')return fulfill({rows:rows.slice(0,20),total:rows.length});

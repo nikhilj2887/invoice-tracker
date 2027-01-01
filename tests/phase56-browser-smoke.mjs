@@ -7,7 +7,7 @@ import {chromium} from 'playwright';
 const port=4186,base='http://127.0.0.1:'+port,api='http://127.0.0.1:54321';
 const uid='00000000-0000-0000-0000-000000000001';
 const user={id:uid,aud:'authenticated',role:'authenticated',email:'test@example.invalid',app_metadata:{},user_metadata:{},created_at:'2026-01-01T00:00:00Z'};
-const token=[JSON.stringify({alg:'HS256',typ:'JWT'}),JSON.stringify({sub:uid,exp:Math.floor(Date.now()/1000)+86400*365,role:'authenticated'}),'test'].map(x=>Buffer.from(x).toString('base64url')).join('.');
+const token=[JSON.stringify({alg:'HS256',typ:'JWT'}),JSON.stringify({sub:uid,exp:Math.floor(Date.now()/1000)+86400*365,role:'authenticated',aal:'aal2'}),'test'].map(x=>Buffer.from(x).toString('base64url')).join('.');
 const session={access_token:token,refresh_token:'fake-refresh',expires_at:Math.floor(Date.now()/1000)+86400*365,expires_in:86400*365,token_type:'bearer',user};
 const client={id:'client-1',user_id:uid,name:'Datentio Test',email:'test@example.invalid',address:'Test address',phone:null,archived_at:null};
 const invoices=[{id:'inv-1',user_id:uid,invoice_number:'INV-101',client_id:client.id,client,invoice_date:'2026-11-01',due_date:'2026-12-01',created_at:'2026-11-01T10:00:00Z',updated_at:'2026-12-15T10:00:00Z',currency:'DKK',total:22600,subtotal:22600,tax:0,status:'Pending',recorded_payment_total:11300,payment_legacy_paid:false,invoice_items:[]}];
@@ -28,6 +28,8 @@ try{
   const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,PATCH,OPTIONS','content-type':'application/json'};
   const fulfill=(data,status=200)=>route.fulfill({status,headers,body:JSON.stringify(data)});
   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+
+  if(url.pathname==='/rest/v1/rpc/finance_access_status')return fulfill({approved:true,require_mfa:true});
   if(url.pathname==='/auth/v1/user')return fulfill(user);
   if(url.pathname==='/rest/v1/invoices')return fulfill(invoices);
   if(url.pathname==='/rest/v1/invoice_payments')return fulfill(receipts.filter(p=>!p.voided_at));
