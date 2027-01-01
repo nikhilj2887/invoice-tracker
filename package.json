@@ -13,7 +13,8 @@
     "test:browser": "node tests/phase1-browser-smoke.mjs",
     "test:browser:phase2": "node tests/phase2-browser-smoke.mjs",
     "test:browser:phase34": "node tests/phase34-browser-smoke.mjs",
-    "test:browser:phase56": "node tests/phase56-browser-smoke.mjs"
+    "test:browser:phase56": "node tests/phase56-browser-smoke.mjs",
+    "test:browser:phase78": "node tests/phase78-browser-smoke.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",
@@ -21,7 +22,8 @@
     "jspdf-autotable": "5.0.9",
     "lucide-react": "^0.344.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "fflate": "0.8.4"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.4",

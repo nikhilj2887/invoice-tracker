@@ -1,7 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { autoTable } from 'jspdf-autotable';
 import type { CompanySettings, InvoiceWithDetails } from './supabase';
-import { safeImageUrl } from './pdfGenerator';
 
 export type PdfTemplate = 'modern' | 'classic';
 type BrandImage = { data: string; width: number; height: number };
@@ -97,14 +96,10 @@ export function buildDirectInvoicePdf(invoice: InvoiceWithDetails, settings: Com
 
 async function loadBrandImage(url: string | null | undefined, label: string): Promise<BrandImage | undefined> {
   if(!url)return undefined;
-  const safe=safeImageUrl(url);
-  if(!safe)throw new Error(label+' URL is not supported. Check company settings.');
-  const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),10000);
   let objectUrl='';
   try {
-    const response=await fetch(safe,{credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
-    if(!response.ok)throw new Error('Asset unavailable');
-    const blob=await response.blob();
+    const {downloadBrand}=await import('./brandAssets');
+    const blob=await downloadBrand(url);
     if(!['image/png','image/jpeg','image/webp'].includes(blob.type)||blob.size>2*1024*1024)throw new Error('Invalid asset');
     objectUrl=URL.createObjectURL(blob);
     const image=new Image();image.src=objectUrl;await image.decode();
@@ -116,7 +111,7 @@ async function loadBrandImage(url: string | null | undefined, label: string): Pr
     ctx.drawImage(image,0,0,canvas.width,canvas.height);
     return {data:canvas.toDataURL('image/png'),width:canvas.width,height:canvas.height};
   }catch{throw new Error('Unable to embed the company '+label+'. Check the asset or use Print / Save PDF; it has not been silently omitted.');}
-  finally{clearTimeout(timeout);if(objectUrl)URL.revokeObjectURL(objectUrl);}
+  finally{if(objectUrl)URL.revokeObjectURL(objectUrl);}
 }
 
 export async function downloadInvoiceFile(invoice: InvoiceWithDetails, settings: CompanySettings, template: PdfTemplate) {

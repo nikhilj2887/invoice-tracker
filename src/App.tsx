@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AuthProvider } from './lib/AuthContext';
 import { useAuth } from './lib/authState';
+import SecurityGate from './components/SecurityGate';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
 import InvoiceList from './pages/InvoiceList';
@@ -114,7 +115,7 @@ function AppContent() {
 function App() {
   return (
     <AuthProvider>
-      <AppContent />
+      <SecurityGate><AppContent /></SecurityGate>
     </AuthProvider>
   );
 }

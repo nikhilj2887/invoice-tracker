@@ -12,7 +12,7 @@ const uid = '00000000-0000-0000-0000-000000000001';
 const clientId = '10000000-0000-0000-0000-000000000001';
 const invoiceId = '20000000-0000-0000-0000-000000000001';
 const user = { id: uid, aud: 'authenticated', role: 'authenticated', email: 'test@example.invalid', app_metadata: {}, user_metadata: {}, created_at:'2026-01-01T00:00:00Z' };
-const token = [JSON.stringify({alg:'HS256',typ:'JWT'}), JSON.stringify({sub:uid,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated'}),'test'].map(x=>Buffer.from(x).toString('base64url')).join('.');
+const token = [JSON.stringify({alg:'HS256',typ:'JWT'}), JSON.stringify({sub:uid,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated',aal:'aal2'}),'test'].map(x=>Buffer.from(x).toString('base64url')).join('.');
 const session = { access_token:token, refresh_token:'fake-refresh',expires_at: Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user };
 const client = {id:clientId,user_id:uid,name:'Datentio Test',email:null,address:null,phone:null,archived_at:null};
 let invoices = [];
@@ -40,7 +40,9 @@ try {
     const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,PATCH,OPTIONS','content-type':'application/json'};
     const fulfill=(data,status=200)=>route.fulfill({status,headers,body:JSON.stringify(data)});
     if(method==='OPTIONS') return route.fulfill({status:204,headers});
-    if(path==='/auth/v1/user') return fulfill(user);
+
+  if(path==='/rest/v1/rpc/finance_access_status')return fulfill({approved:true,require_mfa:true});
+  if(path==='/auth/v1/user') return fulfill(user);
     if(path==='/rest/v1/company_settings') {
       const setting={id:'settings',user_id:uid,company_name:'RapidNest Test',company_address:'Test address',company_email:'test@example.invalid',company_phone:'',logo_url:null,signature_url:null};
       return fulfill(route.request().headers().accept?.includes('object')?setting:[setting]);

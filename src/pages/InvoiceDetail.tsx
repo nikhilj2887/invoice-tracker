@@ -1,3 +1,4 @@
+import PrivateBrandImage from '../components/PrivateBrandImage';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Download, CheckCircle, Edit3, Copy, Printer } from 'lucide-react';
 import { supabase, InvoiceWithDetails, CompanySettings } from '../lib/supabase';
@@ -157,8 +158,8 @@ export default function InvoiceDetail({ invoiceId, onBack, onEdit, onDuplicate }
             </div>
             <div className="sm:text-right min-w-0 break-words">
               {companySettings?.logo_url && (
-                <img
-                  src={companySettings.logo_url}
+                <PrivateBrandImage
+                  reference={companySettings.logo_url}
                   alt="Company Logo"
                   className="max-h-16 max-w-full sm:ml-auto mb-3 drop-shadow-lg"
                 />
@@ -281,8 +282,8 @@ export default function InvoiceDetail({ invoiceId, onBack, onEdit, onDuplicate }
           {companySettings?.signature_url && (
             <div className="mt-10 flex justify-end">
               <div className="text-center">
-                <img
-                  src={companySettings.signature_url}
+                <PrivateBrandImage
+                  reference={companySettings.signature_url}
                   alt="Signature"
                   className="max-h-16 max-w-48 mb-2"
                 />

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Receipt } from 'lucide-react';
-import { signIn, signUp } from '../lib/auth';
+import { signIn } from '../lib/auth';
 import Button from '../components/Button';
 import Input from '../components/Input';
 
@@ -9,7 +9,6 @@ interface AuthProps {
 }
 
 export default function Auth({ onAuthSuccess }: AuthProps) {
-  const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -21,17 +20,10 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
     setLoading(true);
 
     try {
-      if (isSignUp) {
-        await signUp(email, password);
-        alert('Account created! Please check your email to verify your account, then sign in.');
-        setIsSignUp(false);
-      } else {
-        await signIn(email, password);
-        onAuthSuccess();
-      }
-    } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : 'An error occurred';
-      setError(errorMessage);
+      await signIn(email, password);
+      onAuthSuccess();
+    } catch {
+      setError('Unable to sign in. Check your credentials or try again later.');
     } finally {
       setLoading(false);
     }
@@ -46,7 +38,7 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
         </div>
 
         <h2 className="text-2xl font-bold text-gray-900 mb-6 text-center">
-          {isSignUp ? 'Create Account' : 'Sign In'}
+          Sign In
         </h2>
 
         {error && (
@@ -75,21 +67,11 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
           />
 
           <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? 'Loading...' : isSignUp ? 'Sign Up' : 'Sign In'}
+            {loading ? 'Loading...' : 'Sign In'}
           </Button>
         </form>
 
-        <div className="mt-6 text-center">
-          <button
-            type="button"
-            onClick={() => setIsSignUp(!isSignUp)}
-            className="text-teal-700 hover:text-teal-800 text-sm font-medium"
-          >
-            {isSignUp
-              ? 'Already have an account? Sign In'
-              : "Don't have an account? Sign Up"}
-          </button>
-        </div>
+        <p className="mt-6 text-center text-sm text-slate-600">Access is restricted to authorized users.</p>
 
       </div>
     </div>
